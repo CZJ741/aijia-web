@@ -73,3 +73,17 @@ pnpm-debug.log*
 *.log
 *.tmp
 temp/
+
+# Test & Python caches
+.pytest_cache/
+__pycache__/
+*.py[cod]
+
+# Runtime user uploads (contains real user photos, never commit)
+backend/uploads/
+
+# Build archives
+*.zip
+
+# Local env files
+backend/.env

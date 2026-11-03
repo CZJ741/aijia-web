@@ -34,6 +34,10 @@
           <el-icon><Warning /></el-icon>
           <span>投诉与举报</span>
         </el-menu-item>
+        <el-menu-item index="/pending">
+          <el-icon><Tickets /></el-icon>
+          <span>待审启事(同步)</span>
+        </el-menu-item>
         <el-menu-item index="/import">
           <el-icon><Upload /></el-icon>
           <span>智能提取与导入</span>

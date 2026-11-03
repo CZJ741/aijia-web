@@ -18,6 +18,9 @@ def generate_admin_token(username: str, expires_in: int = 86400 * 7) -> str:
     生成带签名的 Admin Token（默认 7 天有效）
     格式: base64(payload).base64(signature)
     """
+    if not Config.ADMIN_TOKEN_SECRET:
+        raise ValueError('未配置 ADMIN_TOKEN_SECRET，无法签发管理端 Token')
+
     payload = {
         'username': username,
         'exp': int(time.time()) + expires_in,
@@ -39,6 +42,10 @@ def verify_admin_token(token: str) -> dict:
     成功返回 payload 字典，失败返回 None
     """
     if not token or '.' not in token:
+        return None
+
+    # 未配置签名密钥时一律视为无效，避免空密钥签名被绕过
+    if not Config.ADMIN_TOKEN_SECRET:
         return None
 
     try:

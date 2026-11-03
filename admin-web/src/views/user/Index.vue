@@ -53,7 +53,15 @@
           </template>
         </el-table-column>
 
+        <el-table-column label="实名认证" min-width="110" align="center">
+          <template #default="{ row }">
+            <el-tag v-if="row.isVerified" type="success" size="small" effect="light">🛡️ 已实名</el-tag>
+            <el-tag v-else type="info" size="small" effect="plain">未认证</el-tag>
+          </template>
+        </el-table-column>
+
         <el-table-column label="性别/年龄" min-width="100" align="center">
+
           <template #default="{ row }">
             <span>{{ row.gender || '-' }}</span>
             <span v-if="row.birthday"> ({{ row.birthday }})</span>
@@ -87,7 +95,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" width="180" fixed="right" align="center">
+        <el-table-column label="操作" width="290" fixed="right" align="center">
           <template #default="{ row }">
             <el-button type="primary" link size="small" @click="handleOpenMemberDialog(row)">
               修改会员
@@ -95,6 +103,21 @@
             <el-button type="warning" link size="small" @click="handleOpenQuotaDialog(row)">
               调整配额
             </el-button>
+            <el-popconfirm
+              v-if="row.isVerified"
+              title="确认撤销该用户的实名认证？姓名与证件信息将被永久抹除"
+              width="260"
+              confirm-button-text="确认撤销"
+              cancel-button-text="取消"
+              @confirm="handleResetVerification(row)"
+            >
+              <template #reference>
+                <el-button type="danger" link size="small" :loading="resettingId === row.id">
+                  撤销实名
+                </el-button>
+              </template>
+            </el-popconfirm>
+            <el-button v-else type="info" link size="small" disabled>未实名</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -113,7 +136,7 @@
     </el-card>
 
     <!-- 会员身份修改弹窗 -->
-    <el-dialog v-model="memberDialogVisible" title="手动调整会员等级与到期时间" width="460px">
+    <el-dialog v-model="memberDialogVisible" title="调整会员等级" width="460px">
       <el-form :model="memberForm" label-width="100px">
         <el-form-item label="用户手机">
           <el-input :value="currentUser.phone" disabled />
@@ -144,20 +167,18 @@
       </el-form>
       <template #footer>
         <el-button @click="memberDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="handleSaveMember">确认保存</el-button>
+        <el-button type="primary" :loading="saving" @click="handleSaveMember">确认</el-button>
       </template>
     </el-dialog>
 
     <!-- 配额调整弹窗 -->
-    <el-dialog v-model="quotaDialogVisible" title="调整/重置用户已查看配额" width="420px">
-      <el-form :model="quotaForm" label-width="110px">
+    <el-dialog v-model="quotaDialogVisible" title="调整配额" width="400px">
+      <el-form :model="quotaForm" label-width="100px">
         <el-form-item label="本月已看数">
           <el-input-number v-model="quotaForm.monthlyNoticeCount" :min="0" :max="999" />
-          <div class="tip-sub">设为 0 即完全清零重置当月消耗</div>
         </el-form-item>
         <el-form-item label="今日已看数">
           <el-input-number v-model="quotaForm.dailyNoticeCount" :min="0" :max="999" />
-          <div class="tip-sub">设为 0 即完全清零今日消耗</div>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -171,12 +192,13 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { getUsers, updateUserMembership, updateUserQuota } from '../../api'
+import { getUsers, updateUserMembership, updateUserQuota, resetUserVerification } from '../../api'
 
 const loading = ref(false)
 const list = ref([])
 const total = ref(0)
 const saving = ref(false)
+const resettingId = ref(null)
 
 const query = reactive({
   page: 1,
@@ -289,6 +311,20 @@ const handleSaveQuota = async () => {
   } catch (e) {
   } finally {
     saving.value = false
+  }
+}
+
+const handleResetVerification = async (row) => {
+  resettingId.value = row.id
+  try {
+    const res = await resetUserVerification(row.id)
+    if (res.code === 0) {
+      ElMessage.success('实名信息已撤销并清除')
+      fetchData()
+    }
+  } catch (e) {
+  } finally {
+    resettingId.value = null
   }
 }
 

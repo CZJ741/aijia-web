@@ -78,23 +78,34 @@ def login():
 def send_sms():
     """
     发送手机验证码接口
-    入参：{ "phone": "13800138000" }
+    入参：{ "phone": "13800138000", "type": "register" | "delete_account" | "login" }
     """
     data = request.get_json() or {}
     phone = (data.get('phone') or '').strip()
+    scene_type = (data.get('type') or 'register').strip()
 
     if not re.match(r'^1[3-9]\d{9}$', phone):
         return jsonify(code=400, msg='请输入正确的手机号码'), 400
 
-    # 检查是否已注册
-    if User.query.filter_by(phone=phone).first():
-        return jsonify(code=400, msg='该手机号已注册，请直接登录'), 400
+    existing_user = User.query.filter_by(phone=phone).first()
 
-    result = sms_service.send_verification_code(phone)
-    if not result.get('success'):
-        return jsonify(code=400, msg=result.get('msg', '发送失败')), 400
+    # 场景策略校验：注册场景不能重复注册；注销场景用户必须存在
+    if scene_type == 'register':
+        if existing_user:
+            return jsonify(code=400, msg='该手机号已注册，请直接登录'), 400
+    elif scene_type in ('delete_account', 'deregister'):
+        if not existing_user:
+            return jsonify(code=404, msg='用户不存在'), 404
+        # 若带有登录态 Header，校验是否是本人注销
+        login_user_id = request.headers.get('X-User-Id')
+        if login_user_id and str(existing_user.id) != str(login_user_id):
+            return jsonify(code=403, msg='手机号码与当前登录用户不一致'), 403
 
-    return jsonify(code=0, msg=result.get('msg', '验证码已发送'))
+    success, msg = sms_service.send_code(phone)
+    if not success:
+        return jsonify(code=400, msg=msg or '发送失败'), 400
+
+    return jsonify(code=0, msg=msg or '验证码已发送')
 
 
 @auth_bp.route('/verify-register', methods=['POST'])

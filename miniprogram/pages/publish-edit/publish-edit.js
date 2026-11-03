@@ -31,6 +31,7 @@ Page({
   },
 
   onLoad() {
+
     // 登录校验：未登录不能发布或修改启事
     const userInfo = wx.getStorageSync('userInfo');
     const userId = wx.getStorageSync('userId');

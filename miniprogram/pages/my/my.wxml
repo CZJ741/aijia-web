@@ -8,7 +8,10 @@
         <text class="profile-name" bindtap="onEditName">{{user.name || (user.phone ? '用户 ' + maskedUserPhone : '未登录')}}</text>
         <text class="profile-phone">{{user.phone || ''}}</text>
       </view>
-      <text class="membership-badge {{membershipType}}">{{membershipName}}</text>
+      <view class="badge-group flex-row">
+        <text class="verified-tag" wx:if="{{user.isVerified}}">已实名</text>
+        <text class="membership-badge {{membershipType}}">{{membershipName}}</text>
+      </view>
     </view>
     <view class="profile-stats flex-between" wx:if="{{user.id || user.phone}}">
       <view class="stat-item">
@@ -79,8 +82,26 @@
     </view>
   </view>
 
+  <!-- 实名认证卡片/入口（仅未实名时展示入口；已实名则隐藏认证入口，避免重复认证） -->
+  <view class="section card verify-section" wx:if="{{(user.id || user.phone) && !user.isVerified}}" bindtap="onGoToVerify">
+    <view class="flex-between">
+      <view class="verify-left flex-row">
+        <text class="verify-icon">🛡️</text>
+        <view class="verify-info">
+          <text class="verify-title">实名认证</text>
+          <text class="verify-sub">认证后发布启事享有专属【已实名】权威标识</text>
+        </view>
+      </view>
+      <view class="verify-right flex-row">
+        <text class="verify-status unverified">去认证</text>
+        <text class="account-arrow">›</text>
+      </view>
+    </view>
+  </view>
+
   <!-- 离开按钮 -->
   <button class="btn-outline logout-btn" wx:if="{{user.id || user.phone}}" bindtap="onLogout">退出登录</button>
+
 
   <!-- 账号与隐私 -->
   <view class="section card account-section">

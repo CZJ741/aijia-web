@@ -19,6 +19,7 @@ export const batchDeleteNotices = (ids) => request.post('/notices/batch-delete',
 export const getUsers = (params) => request.get('/users', { params })
 export const updateUserMembership = (userId, data) => request.put(`/users/${userId}/membership`, data)
 export const updateUserQuota = (userId, data) => request.put(`/users/${userId}/quota`, data)
+export const resetUserVerification = (userId) => request.delete(`/users/${userId}/verification`)
 
 // 5. 订单管理
 export const getOrders = (params) => request.get('/orders', { params })
@@ -31,3 +32,10 @@ export const extractAndImport = (data) => request.post('/extractAndImport', data
 // 7. UGC 举报管理
 export const getReports = (params) => request.get('/reports', { params })
 export const handleReport = (reportId, data) => request.post(`/reports/${reportId}/handle`, data)
+
+// 8. 渠道待审启事管理
+export const getPendingNotices = (params) => request.get('/pending-notices', { params })
+export const getPendingNoticeDetail = (id) => request.get(`/pending-notices/${id}`)
+export const batchApprovePending = (ids) => request.post('/pending-notices/batch-approve', { ids })
+export const singleApprovePending = (id, data) => request.post(`/pending-notices/${id}/approve`, data)
+export const batchRejectPending = (ids, reason) => request.post('/pending-notices/batch-reject', { ids, reason })

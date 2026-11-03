@@ -2,7 +2,7 @@
 """用户信息"""
 from datetime import datetime
 from flask import Blueprint, request, jsonify
-from models import db, User, Notice, NoticeView, MembershipOrder, UserBlock
+from models import db, User, Notice, NoticeView, MembershipOrder, UserBlock, NoticeWish
 from services.quota_service import get_membership_limit, get_quota_info
 from utils.sms_service import sms_service
 from utils.file_cleaner import delete_notice_images
@@ -95,9 +95,95 @@ def get_my_notices():
         (Notice.user_id == int(user_id)) | (Notice.phone == user.phone)
     ).order_by(Notice.created_at.desc()).all()
 
+    # 携带发布人实名状态（当前用户如果已实名，名下启事即为已实名）
+    is_user_verified = bool(user.is_verified)
+
     return jsonify(code=0, data={
-        'notices': [n.to_dict() for n in notices]
+        'notices': [n.to_dict(is_publisher_verified=is_user_verified) for n in notices]
     })
+
+
+@user_bp.route('/wishes', methods=['GET'])
+def get_my_wishes():
+    """获取当前登录用户的意愿/心动启事列表"""
+    user_id = request.args.get('userId') or request.headers.get('X-User-Id')
+    if not user_id:
+        return jsonify(code=401, msg='请先登录'), 401
+
+    user = User.query.get(int(user_id))
+    if not user:
+        return jsonify(code=401, msg='用户不存在'), 401
+
+    # 查询该用户的意愿记录，按加入时间倒序
+    wishes = NoticeWish.query.filter_by(user_id=user.id).order_by(NoticeWish.created_at.desc()).all()
+    wish_notice_ids = [w.notice_id for w in wishes]
+
+    if not wish_notice_ids:
+        return jsonify(code=0, data={'notices': [], 'wishIds': []})
+
+    # 查询启事详情并按意愿添加顺序保持
+    notices = Notice.query.filter(Notice.id.in_(wish_notice_ids)).all()
+    notice_map = {n.id: n for n in notices}
+
+    result = []
+    for wid in wish_notice_ids:
+        if wid in notice_map:
+            n_dict = notice_map[wid].to_dict()
+            # 标记为已加入意愿
+            n_dict['isWished'] = True
+            result.append(n_dict)
+
+    return jsonify(code=0, data={
+        'notices': result,
+        'wishIds': wish_notice_ids
+    })
+
+
+@user_bp.route('/wish/toggle', methods=['POST'])
+def toggle_wish():
+    """加入/取消加入意愿列表"""
+    user_id = request.headers.get('X-User-Id')
+    if not user_id:
+        return jsonify(code=401, msg='请先登录'), 401
+
+    user = User.query.get(int(user_id))
+    if not user:
+        return jsonify(code=401, msg='用户不存在'), 401
+
+    data = request.get_json() or {}
+    notice_id = data.get('noticeId')
+    if not notice_id:
+        return jsonify(code=400, msg='缺少启事 ID'), 400
+
+    notice = Notice.query.get(int(notice_id))
+    if not notice:
+        return jsonify(code=404, msg='启事不存在'), 404
+
+    # 查重
+    existing = NoticeWish.query.filter_by(user_id=user.id, notice_id=notice.id).first()
+    if existing:
+        # 取消收藏
+        db.session.delete(existing)
+        db.session.commit()
+        return jsonify(code=0, msg='已移出我的意愿', data={'isWished': False, 'noticeId': notice.id})
+    else:
+        # 添加收藏
+        wish = NoticeWish(user_id=user.id, notice_id=notice.id, created_at=datetime.utcnow())
+        db.session.add(wish)
+        db.session.commit()
+        return jsonify(code=0, msg='已加入我的意愿', data={'isWished': True, 'noticeId': notice.id})
+
+
+@user_bp.route('/wish/ids', methods=['GET'])
+def get_my_wish_ids():
+    """快速获取当前用户已收藏的启事 ID 列表（用于批量点亮红心）"""
+    user_id = request.headers.get('X-User-Id')
+    if not user_id:
+        return jsonify(code=0, data={'wishIds': []})
+
+    wishes = NoticeWish.query.filter_by(user_id=int(user_id)).all()
+    return jsonify(code=0, data={'wishIds': [w.notice_id for w in wishes]})
+
 
 
 @user_bp.route('/deleteAccount', methods=['POST'])
@@ -143,8 +229,11 @@ def delete_account():
         # 6. 删除该用户的查看记录
         NoticeView.query.filter(NoticeView.user_id == user.id).delete(synchronize_session=False)
 
-        # 7. 删除该用户的会员订单
+        # 7. 删除该用户的会员订单与意愿记录
         MembershipOrder.query.filter(MembershipOrder.user_id == user.id).delete(synchronize_session=False)
+        NoticeWish.query.filter(NoticeWish.user_id == user.id).delete(synchronize_session=False)
+        if own_notice_ids:
+            NoticeWish.query.filter(NoticeWish.notice_id.in_(own_notice_ids)).delete(synchronize_session=False)
 
         # 8. 删除用户
         deleted_user_id = user.id
@@ -195,4 +284,78 @@ def block_user():
         db.session.commit()
 
     return jsonify(code=0, msg='已屏蔽该用户，平台将不再为您推荐其发布的相亲启事')
+
+
+@user_bp.route('/verify', methods=['POST'])
+def submit_verification():
+    """实名认证提交接口"""
+    user_id = request.headers.get('X-User-Id')
+    if not user_id:
+        return jsonify(code=401, msg='请先登录'), 401
+
+    user = User.query.get(int(user_id))
+    if not user:
+        return jsonify(code=401, msg='用户不存在'), 401
+
+    if user.is_verified:
+        return jsonify(code=400, msg='您已完成实名认证，无需重复认证'), 400
+
+    data = request.get_json() or {}
+    real_name = (data.get('realName') or '').strip()
+    id_card_no = (data.get('idCardNo') or '').strip().upper()
+
+    if not real_name:
+        return jsonify(code=400, msg='请输入真实姓名'), 400
+    if not id_card_no:
+        return jsonify(code=400, msg='请输入身份证号码'), 400
+
+    from services.verification import verification_service
+
+    # 计算哈希查重，防止一证被多个账号冒用
+    id_hash = verification_service.hash_id_card(id_card_no)
+    existing_user = User.query.filter(User.id_card_no_hash == id_hash, User.id != user.id).first()
+    if existing_user:
+        return jsonify(code=400, msg='该身份证已被其他账号认证，请勿重复使用'), 400
+
+    # 执行核验 (DIP 抽象调用)
+    success, msg = verification_service.verify(real_name, id_card_no)
+    if not success:
+        return jsonify(code=400, msg=msg or '身份证与姓名核验不一致'), 400
+
+    # 核验通过，更新用户认证信息并脱敏保存
+    user.is_verified = 1
+    user.id_card_name = real_name
+    user.id_card_no_masked = verification_service.mask_id_card(id_card_no)
+    user.id_card_no_hash = id_hash
+    user.verified_at = datetime.now()
+
+    # 如果用户名字为空或为手机号，可自动设为脱敏姓名或真实姓名
+    if not user.name or user.name == user.phone:
+        user.name = real_name
+
+    db.session.commit()
+
+    return jsonify(code=0, msg='实名认证成功', data={
+        'user': user.to_dict()
+    })
+
+
+@user_bp.route('/verify/status', methods=['GET'])
+def get_verification_status():
+    """获取实名认证状态"""
+    user_id = request.headers.get('X-User-Id')
+    if not user_id:
+        return jsonify(code=401, msg='请先登录'), 401
+
+    user = User.query.get(int(user_id))
+    if not user:
+        return jsonify(code=401, msg='用户不存在'), 401
+
+    return jsonify(code=0, data={
+        'isVerified': bool(user.is_verified),
+        'idCardNameMasked': user.to_dict().get('idCardNameMasked', ''),
+        'idCardNoMasked': user.id_card_no_masked or '',
+        'verifiedAt': user.verified_at.isoformat() if user.verified_at else None
+    })
+
 

@@ -6,4 +6,6 @@ from .notice_view import NoticeView
 from .membership_order import MembershipOrder
 from .report import Report
 from .user_block import UserBlock
+from .pending_notice import PendingNotice
+from .notice_wish import NoticeWish
 

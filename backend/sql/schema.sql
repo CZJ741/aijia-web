@@ -31,13 +31,22 @@ CREATE TABLE IF NOT EXISTS users (
     last_reset_month       VARCHAR(7)   DEFAULT '' COMMENT '上次重置月份(YYYY-MM)',
     last_reset_day         VARCHAR(10)  DEFAULT '' COMMENT '上次重置日期(YYYY-MM-DD)',
 
+    -- 实名认证
+    is_verified            TINYINT(1)   DEFAULT 0 COMMENT '是否实名认证(0=未认证,1=已认证)',
+    id_card_name           VARCHAR(20)  DEFAULT '' COMMENT '真实姓名',
+    id_card_no_masked      VARCHAR(30)  DEFAULT '' COMMENT '脱敏身份证号',
+    id_card_no_hash        VARCHAR(64)  DEFAULT '' COMMENT '身份证SHA256哈希防重',
+    verified_at            DATETIME     NULL COMMENT '认证时间',
+
     -- 时间
     last_login_at          DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '最后登录时间',
     created_at             DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     updated_at             DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
 
     INDEX idx_openid (openid),
-    INDEX idx_phone  (phone)
+    INDEX idx_phone  (phone),
+    INDEX idx_verified (is_verified),
+    INDEX idx_id_card_hash (id_card_no_hash)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户表';
 
 
@@ -54,7 +63,8 @@ CREATE TABLE IF NOT EXISTS notices (
     social_account  VARCHAR(100) DEFAULT '' COMMENT '社交账号',
     housing_location VARCHAR(20) DEFAULT '本地' COMMENT '住房位置(本地/外地)',
     occupation      VARCHAR(50)  DEFAULT '' COMMENT '职业',
-    income          VARCHAR(20)  DEFAULT '' COMMENT '收入',
+    income          VARCHAR(50)  DEFAULT '' COMMENT '年收入',
+    education       VARCHAR(20)  DEFAULT '' COMMENT '学历',
     is_public_sector TINYINT(1)  DEFAULT 0 COMMENT '是否体制内',
     height          INT          DEFAULT 0 COMMENT '身高(cm)',
     weight          INT          DEFAULT 0 COMMENT '体重(kg)',
@@ -104,3 +114,17 @@ CREATE TABLE IF NOT EXISTS membership_orders (
     INDEX idx_user_id (user_id),
     INDEX idx_order_no (order_no)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='会员订单表';
+
+
+-- 用户意愿/心动启事表
+CREATE TABLE IF NOT EXISTS notice_wishes (
+    id              INT AUTO_INCREMENT PRIMARY KEY,
+    user_id         INT         NOT NULL COMMENT '用户ID',
+    notice_id       INT         NOT NULL COMMENT '启事ID',
+    created_at      DATETIME    DEFAULT CURRENT_TIMESTAMP,
+
+    UNIQUE KEY uq_user_notice_wish (user_id, notice_id),
+    INDEX idx_user_id (user_id),
+    INDEX idx_notice_id (notice_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户心动意愿表';
+

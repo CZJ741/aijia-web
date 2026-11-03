@@ -1,7 +1,7 @@
 // utils/api.js
 // Python 后端 REST API 调用封装
 
-const BASE_URL = 'https://aibao.love/api';  // 生产环境服务器地址
+const BASE_URL = 'http://127.0.0.1:5000/api';  // 生产环境服务器地址
 // const BASE_URL = 'http://127.0.0.1:5000/api';  // 本地开发调试地址
 /**
  * 通用请求方法https://aibao.love/api
@@ -64,10 +64,10 @@ function login(phone, code = '') {
 }
 
 /**
- * 发送短信验证码
+ * 发送短信验证码 (type: 'register' | 'delete_account' | 'login')
  */
-function sendSms(phone) {
-  return post('/auth/send-sms', { phone });
+function sendSms(phone, type = 'register') {
+  return post('/auth/send-sms', { phone, type });
 }
 
 /**
@@ -116,15 +116,7 @@ function getMyNotices() {
 }
 
 /**
- * 获取历史分配的启事（跨周期汇总）
- */
-function getNoticeHistory() {
-  const userId = wx.getStorageSync('userId') || '';
-  return get('/notice/history', { userId });
-}
-
-/**
- * 按需获取启事完整手机号（列表/历史返回的是脱敏号）
+ * 按需获取启事完整手机号（列表返回的是脱敏号）
  */
 function viewNoticePhone(noticeId) {
   return post('/notice/viewPhone', { noticeId });
@@ -280,6 +272,21 @@ async function uploadImages(filePaths) {
   return urls;
 }
 
+/**
+ * 提交实名认证
+ * @param {Object} data { realName, idCardNo }
+ */
+function submitVerification(data) {
+  return post('/user/verify', data);
+}
+
+/**
+ * 获取实名认证状态
+ */
+function getVerificationStatus() {
+  return get('/user/verify/status');
+}
+
 module.exports = {
   updateUserName: (name) => post('/user/profile', { name }),
   BASE_URL,
@@ -294,7 +301,6 @@ module.exports = {
   deleteNotice,
   getNotices,
   getMyNotices,
-  getNoticeHistory,
   viewNoticePhone,
   getUserProfile,
   wxLogin,
@@ -307,7 +313,10 @@ module.exports = {
   blockUser,
   extractAndImport,
   uploadImage,
-  uploadImages
+  uploadImages,
+  submitVerification,
+  getVerificationStatus
 };
+
 
 

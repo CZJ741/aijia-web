@@ -5,7 +5,7 @@
       <el-col :xs="24" :sm="12" :md="6">
         <el-card shadow="hover" class="stat-card card-user">
           <div class="stat-header">
-            <span class="stat-title">注册用户总量</span>
+            <span class="stat-title">用户总数</span>
             <el-tag size="small" type="primary">今日 +{{ overview.todayUsers || 0 }}</el-tag>
           </div>
           <div class="stat-value">{{ overview.totalUsers || 0 }}</div>
@@ -18,7 +18,7 @@
       <el-col :xs="24" :sm="12" :md="6">
         <el-card shadow="hover" class="stat-card card-notice">
           <div class="stat-header">
-            <span class="stat-title">相亲启事总量</span>
+            <span class="stat-title">启事总数</span>
             <el-tag size="small" type="success">今日 +{{ overview.todayNotices || 0 }}</el-tag>
           </div>
           <div class="stat-value">{{ overview.totalNotices || 0 }}</div>
@@ -31,12 +31,12 @@
       <el-col :xs="24" :sm="12" :md="6">
         <el-card shadow="hover" class="stat-card card-money">
           <div class="stat-header">
-            <span class="stat-title">累计支付收入</span>
+            <span class="stat-title">支付总额</span>
             <el-tag size="small" type="warning">今日 +¥{{ overview.todayRevenue || '0.00' }}</el-tag>
           </div>
           <div class="stat-value">¥{{ overview.totalRevenue || '0.00' }}</div>
           <div class="stat-footer">
-            <span>会员充值与特权变现</span>
+            <span>收入汇总</span>
           </div>
         </el-card>
       </el-col>
@@ -44,12 +44,12 @@
       <el-col :xs="24" :sm="12" :md="6">
         <el-card shadow="hover" class="stat-card card-view">
           <div class="stat-header">
-            <span class="stat-title">累计启事浏览量</span>
+            <span class="stat-title">浏览总量</span>
             <el-tag size="small" type="info">今日 +{{ overview.todayViews || 0 }}</el-tag>
           </div>
           <div class="stat-value">{{ overview.totalViews || 0 }}</div>
           <div class="stat-footer">
-            <span>匹配与解锁联系方式</span>
+            <span>浏览次数</span>
           </div>
         </el-card>
       </el-col>
@@ -61,7 +61,7 @@
         <el-card shadow="never" class="chart-card">
           <template #header>
             <div class="card-header">
-              <span class="chart-title">近7天用户增长与启事发布走势</span>
+              <span class="chart-title">近7天用户与启事趋势</span>
             </div>
           </template>
           <div ref="lineChartRef" class="chart-box"></div>
@@ -72,7 +72,7 @@
         <el-card shadow="never" class="chart-card">
           <template #header>
             <div class="card-header">
-              <span class="chart-title">会员等级分布</span>
+              <span class="chart-title">会员分布</span>
             </div>
           </template>
           <div ref="pieChartRef" class="chart-box"></div>
@@ -85,20 +85,20 @@
       <el-col :span="24">
         <el-card shadow="never">
           <template #header>
-            <span class="chart-title">常用操作快捷通道</span>
+            <span class="chart-title">快捷入口</span>
           </template>
           <div class="quick-actions">
             <el-button type="primary" plain @click="$router.push('/notice')">
-              <el-icon><Document /></el-icon> 审核/检索启事
+              <el-icon><Document /></el-icon> 启事管理
             </el-button>
             <el-button type="success" plain @click="$router.push('/import')">
-              <el-icon><Upload /></el-icon> 批量导入相亲文本
+              <el-icon><Upload /></el-icon> 长文本录入
             </el-button>
             <el-button type="warning" plain @click="$router.push('/user')">
-              <el-icon><User /></el-icon> 调整会员与配额
+              <el-icon><User /></el-icon> 用户管理
             </el-button>
             <el-button type="danger" plain @click="$router.push('/order')">
-              <el-icon><Money /></el-icon> 订单与对账补单
+              <el-icon><Money /></el-icon> 订单管理
             </el-button>
           </div>
         </el-card>

@@ -1,0 +1,230 @@
+:root {
+  --primary-color: #e74c3c;
+  --primary-gradient: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+  --highlight-gradient: linear-gradient(135deg, #ff5e62 0%, #ff9966 100%);
+  /* 页面底色：暖砂米灰，与纯白卡片形成清晰层次 */
+  --bg-color: #f3efe9;
+  /* 桌面端外框底色：比页面底色更深一档，强化容器边界 */
+  --bg-color-outer: #eae4db;
+  --card-bg: #ffffff;
+  --card-border: rgba(120, 90, 60, 0.08);
+  --card-shadow: 0 4px 16px rgba(120, 90, 60, 0.08);
+  --card-shadow-hover: 0 6px 20px rgba(120, 90, 60, 0.14);
+  --text-main: #333333;
+  --text-regular: #666666;
+  --text-secondary: #999999;
+  --text-light: #cccccc;
+  --border-color: #eeeeee;
+  --border-light: #e2e8f0;
+  --van-primary-color: #e74c3c;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background-color: var(--bg-color-outer);
+  color: var(--text-main);
+  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+
+#app {
+  min-height: 100vh;
+}
+
+/* 桌面端外框模拟与移动端适配容器 */
+.app-container {
+  max-width: 480px;
+  min-height: 100vh;
+  margin: 0 auto;
+  background-color: var(--bg-color);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 0 25px rgba(0, 0, 0, 0.08);
+}
+
+.page-content {
+  flex: 1;
+  padding-bottom: calc(76px + env(safe-area-inset-bottom));
+}
+
+.page-content.no-tabbar {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* 小程序标准按钮规范 */
+.btn-primary {
+  background-color: #e74c3c;
+  color: #fff;
+  border-radius: 8px;
+  font-size: 16px;
+  padding: 10px 0;
+  text-align: center;
+  border: none;
+  cursor: pointer;
+  display: block;
+  width: 100%;
+}
+
+.btn-primary:active {
+  background-color: #c0392b;
+}
+
+.btn-outline {
+  background-color: #fff;
+  color: #e74c3c;
+  border: 1px solid #e74c3c;
+  border-radius: 8px;
+  font-size: 14px;
+  padding: 6px 14px;
+  text-align: center;
+  cursor: pointer;
+  display: inline-block;
+}
+
+/* 小程序卡片规范 */
+.app-card {
+  background-color: var(--card-bg);
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 12px;
+  border: 1px solid var(--card-border);
+  box-shadow: var(--card-shadow);
+}
+
+/* 标签体系规范 */
+.app-tag {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 11px;
+  margin-right: 4px;
+  margin-bottom: 4px;
+}
+
+.app-tag-pink {
+  background-color: #fce4ec;
+  color: #e74c3c;
+}
+
+.app-tag-blue {
+  background-color: #e3f2fd;
+  color: #2196f3;
+}
+
+.app-tag-green {
+  background-color: #e8f5e9;
+  color: #4caf50;
+}
+
+.app-tag-orange {
+  background-color: #fff3e0;
+  color: #ff9800;
+}
+
+/* 小程序 commit fca41a9 优化的 Radio 单选项卡片规范 */
+.radio-options-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.radio-card-option {
+  display: flex;
+  align-items: center;
+  padding: 7px 12px;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s;
+  user-select: none;
+}
+
+.radio-card-option.active {
+  background-color: #fff5f5;
+  border-color: #e74c3c;
+}
+
+.radio-circle {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid #cbd5e1;
+  margin-right: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #fff;
+  box-sizing: border-box;
+}
+
+.radio-card-option.active .radio-circle {
+  border-color: #e74c3c;
+}
+
+.radio-circle-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: #e74c3c;
+}
+
+.radio-label {
+  font-size: 13px;
+  color: #475569;
+}
+
+.radio-card-option.active .radio-label {
+  color: #e74c3c;
+  font-weight: 600;
+}
+
+/* 空状态规范 */
+.empty-state-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 20px;
+  color: #999;
+  text-align: center;
+}
+
+.empty-state-box .icon {
+  font-size: 40px;
+  margin-bottom: 12px;
+}
+
+.empty-state-box .main-text {
+  font-size: 15px;
+  color: #666;
+  margin-bottom: 4px;
+}
+
+.empty-state-box .sub-tip {
+  font-size: 12px;
+  color: #999;
+}
+
+/* 限制所有底部滑出弹窗在电脑端/宽屏下的最大宽度，对齐 H5 主屏容器 */
+.van-popup--bottom {
+  max-width: 480px;
+  left: 50% !important;
+  right: auto !important;
+  transform: translate3d(-50%, 0, 0) !important;
+}
+
+/* 弹窗滑出/滑入过渡动画与居中对齐兼容 */
+.van-popup-slide-bottom-enter-from,
+.van-popup-slide-bottom-leave-to {
+  transform: translate3d(-50%, 100%, 0) !important;
+}
+

@@ -50,7 +50,6 @@
     <view class="tab-bar">
       <view class="tab-item {{activeTab === 'assigned' ? 'active' : ''}}" bindtap="onTabSwitch" data-tab="assigned">为你推荐</view>
       <view class="tab-item {{activeTab === 'mine' ? 'active' : ''}}" bindtap="onTabSwitch" data-tab="mine">我的启事</view>
-      <view class="tab-item {{activeTab === 'history' ? 'active' : ''}}" bindtap="onTabSwitch" data-tab="history">历史查看</view>
     </view>
 
     <!-- 随机分配的启事 / 公开推荐启事 -->
@@ -88,7 +87,7 @@
       <!-- 底部上拉触底提示（推荐列表上拉触底后才显示） -->
       <view class="vip-footer-tip" wx:if="{{assignedNotices.length > 0 && hasReachedBottom}}">
         <text class="vip-icon">✨</text>
-        <text class="vip-text">开通vip权益获取更多启事</text>
+        <text class="vip-text">开通vip权益获取更多</text>
       </view>
     </block>
 
@@ -129,44 +128,6 @@
         </view>
       </view>
     </block>
-
-    <!-- 历史查看 -->
-    <block wx:if="{{activeTab === 'history'}}">
-      <view wx:if="{{!isLoggedIn}}" class="empty-state">
-        <text class="icon">🔒</text>
-        <text>请先登录查看历史记录</text>
-        <button class="btn-primary" style="margin-top:20rpx;padding:12rpx 36rpx;font-size:26rpx;width:auto;" bindtap="onOpenLoginModal">登录</button>
-      </view>
-      <view wx:elif="{{historyNotices.length === 0 && !loadingHistory}}" class="empty-state">
-        <text class="icon">🕐</text>
-        <text>暂无历史查看记录</text>
-        <text class="sub-tip">系统每月或每天分配给你的启事会保存在这里</text>
-      </view>
-      <view class="waterfall" wx:else>
-        <view class="waterfall-col">
-          <notice-card
-            wx:for="{{historyLeft}}"
-            wx:key="_id"
-            notice="{{item}}"
-            isLoggedIn="{{isLoggedIn}}"
-            showPhone="{{false}}"
-            bind:requirelogin="onRequireLogin"
-            bind:viewdetail="onViewDetail"
-          />
-        </view>
-        <view class="waterfall-col">
-          <notice-card
-            wx:for="{{historyRight}}"
-            wx:key="_id"
-            notice="{{item}}"
-            isLoggedIn="{{isLoggedIn}}"
-            showPhone="{{false}}"
-            bind:requirelogin="onRequireLogin"
-            bind:viewdetail="onViewDetail"
-          />
-        </view>
-      </view>
-    </block>
   </view>
 
   <!-- 全量启事详情弹窗（包含全部资料、照片画廊与联系方式） -->
@@ -178,8 +139,12 @@
           <view class="detail-gender-tag {{detailNotice.gender === '男' ? 'male' : 'female'}}">
             <text>{{detailNotice.gender === '男' ? '♂' : '♀'}} {{detailNotice.gender}}</text>
           </view>
+          <view class="detail-verified-badge" wx:if="{{detailNotice.isPublisherVerified}}">
+            <text>🛡️ 已实名</text>
+          </view>
           <text class="detail-role" wx:if="{{detailNotice.publisherRole && detailNotice.publisherRole !== '本人'}}">{{detailNotice.publisherRole}}发布</text>
         </view>
+
         <text class="detail-close" bindtap="onCloseDetailModal">✕</text>
       </view>
 

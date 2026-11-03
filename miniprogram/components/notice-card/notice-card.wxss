@@ -82,7 +82,31 @@
   font-weight: bold;
 }
 
+/* 实名认证专属徽章 */
+.verified-badge {
+  display: inline-flex;
+  align-items: center;
+  background: linear-gradient(135deg, #e8f8f0 0%, #d4efdf 100%);
+  border: 1rpx solid #a9dfbf;
+  padding: 4rpx 14rpx;
+  border-radius: 20rpx;
+  margin-left: 10rpx;
+}
+
+.verified-icon {
+  font-size: 20rpx;
+  margin-right: 6rpx;
+}
+
+.verified-text {
+  font-size: 20rpx;
+  color: #1e8449;
+  font-weight: 700;
+  letter-spacing: 0.5rpx;
+}
+
 /* 发布人角标 */
+
 .role-badge {
   font-size: 20rpx;
   color: #8c9ba5;

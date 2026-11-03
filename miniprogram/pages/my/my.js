@@ -450,6 +450,21 @@ Page({
   },
 
 
+  // 跳转至实名认证页面
+  onGoToVerify() {
+    if (this.data.user && this.data.user.isVerified) {
+      wx.showToast({ title: '您已完成实名认证', icon: 'none' });
+      return;
+    }
+    if (!this.data.user.id && !this.data.user.phone) {
+      this.setData({ showLoginModal: true });
+      return;
+    }
+    wx.navigateTo({
+      url: '/pages/verify/verify'
+    });
+  },
+
   onLogout() {
     wx.showModal({
       title: '退出登录',

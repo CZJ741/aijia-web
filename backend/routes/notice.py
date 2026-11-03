@@ -10,14 +10,17 @@ from flask import Blueprint, request, jsonify, current_app
 from sqlalchemy import func, and_, or_
 from werkzeug.utils import secure_filename
 from PIL import Image
-from models import db, User, Notice, NoticeView, Report, UserBlock
+from models import db, User, Notice, NoticeView, Report, UserBlock, PendingNotice
 from services.quota_service import get_membership_limit, get_quota_info
 from utils.file_cleaner import delete_notice_images
 from utils.wechat_security import WeChatSecurity
+from services.extract_service import extract_key_values
 
 
 notice_bp = Blueprint('notice', __name__)
 
+# 未登录游客每次推荐条数（随机推送，不占用配额）
+GUEST_RECOMMEND_LIMIT = 10
 
 
 
@@ -26,6 +29,25 @@ def _mask_phone(phone):
     if not phone or len(phone) != 11:
         return phone
     return phone[:3] + '****' + phone[7:]
+
+
+def _attach_publisher_verification(notices):
+    """批量挂载发布人实名认证状态，避免 N+1 查询"""
+    if not notices:
+        return []
+    user_ids = {n.user_id for n in notices if n.user_id}
+    verified_user_ids = set()
+    if user_ids:
+        verified_users = User.query.filter(User.id.in_(user_ids), User.is_verified == 1).all()
+        verified_user_ids = {u.id for u in verified_users}
+
+    result = []
+    for n in notices:
+        is_verified = n.user_id in verified_user_ids
+        d = n.to_dict(is_publisher_verified=is_verified)
+        result.append(d)
+    return result
+
 
 
 def _get_user(user_id=None, phone=None):
@@ -121,6 +143,7 @@ def publish():
         housing_location=housing_location,
         occupation=data.get('occupation', ''),
         income=data.get('income', ''),
+        education=(data.get('education') or '').strip(),
         is_public_sector=data.get('isPublicSector', False),
         height=data.get('height', 0) or 0,
         weight=data.get('weight', 0) or 0,
@@ -182,6 +205,8 @@ def update_notice(notice_id):
         notice.housing_location = (data.get('housingLocation') or '本地').strip()
     notice.occupation = data.get('occupation', '')
     notice.income = data.get('income', '')
+    if 'education' in data:
+        notice.education = (data.get('education') or '').strip()
     notice.is_public_sector = data.get('isPublicSector', False)
     notice.height = data.get('height', 0) or 0
     notice.weight = data.get('weight', 0) or 0
@@ -358,8 +383,10 @@ def get_notices():
     min_weight = request.args.get('minWeight', type=int) if is_member_user else None
     max_weight = request.args.get('maxWeight', type=int) if is_member_user else None
     income = request.args.get('income') if is_member_user else None
+    education = request.args.get('education') if is_member_user else None
     is_public_sector = request.args.get('isPublicSector') if is_member_user else None
     occupation = request.args.get('occupation') if is_member_user else None
+    is_verified = request.args.get('isVerified')
 
     def _apply_filters(q):
         if gender:
@@ -383,11 +410,15 @@ def get_notices():
         if max_weight:
             q = q.filter(Notice.weight <= max_weight)
         if income:
-            q = q.filter(Notice.income == income)
+            q = q.filter(Notice.income.like(f'%{income}%'))
+        if education:
+            q = q.filter(Notice.education == education)
         if is_public_sector is not None and is_public_sector != '':
             q = q.filter(Notice.is_public_sector == (str(is_public_sector).lower() == 'true'))
         if occupation:
             q = q.filter(Notice.occupation.like(f'%{occupation}%'))
+        if is_verified in ('true', '1', True):
+            q = q.join(User, Notice.user_id == User.id).filter(User.is_verified == 1)
         return q
 
     # 获取已拉黑与被拉黑用户 ID 列表
@@ -400,12 +431,12 @@ def get_notices():
         reverse_blocks = UserBlock.query.filter_by(blocked_user_id=user.id).all()
         blocked_user_ids.extend([b.user_id for b in reverse_blocks])
 
-    # 1. 未登录访客逻辑：直接返回最新的公开启事列表供浏览
+    # 1. 未登录访客逻辑：与登录用户一致的随机推送（不参与配额与分配记录）
     if not user:
-        nq = Notice.query.order_by(Notice.created_at.desc())
+        nq = Notice.query.order_by(func.rand())
         nq = _apply_filters(nq)
-        notices = nq.limit(20).all()
-        notice_list = [n.to_dict() for n in notices]
+        notices = nq.limit(GUEST_RECOMMEND_LIMIT).all()
+        notice_list = _attach_publisher_verification(notices)
         for item in notice_list:
             item['phone'] = _mask_phone(item['phone'])
         return jsonify(code=0, data={
@@ -475,8 +506,8 @@ def get_notices():
     notices = nq.all()
     quota = get_quota_info(user, len(assigned_ids))
 
-    # 手机号脱敏（完整号需通过 viewPhone 接口按需获取）
-    notice_list = [n.to_dict() for n in notices]
+    # 手机号脱敏并携带发布人实名状态
+    notice_list = _attach_publisher_verification(notices)
     for item in notice_list:
         item['phone'] = _mask_phone(item['phone'])
 
@@ -489,36 +520,12 @@ def get_notices():
     })
 
 
+
 @notice_bp.route('/history', methods=['GET'])
 def get_notice_history():
-    """历史查看：系统每月/每天分配给用户的所有启事（跨周期汇总）"""
-    user_id = request.args.get('userId') or request.headers.get('X-User-Id')
-    if not user_id:
-        return jsonify(code=401, msg='请先登录'), 401
+    """浏览历史功能已下线（保留空实现，避免旧客户端调用 404）"""
+    return jsonify(code=0, data={'notices': []})
 
-    user = User.query.get(int(user_id))
-    if not user:
-        return jsonify(code=401, msg='用户不存在'), 401
-
-    # 按分配时间倒序取出所有历史分配记录
-    views = NoticeView.query.filter_by(user_id=user.id).order_by(NoticeView.viewed_at.desc()).all()
-    notice_ids = [v.notice_id for v in views]
-
-    if not notice_ids:
-        return jsonify(code=0, data={'notices': []})
-
-    notices = Notice.query.filter(Notice.id.in_(notice_ids)).all()
-    notice_map = {n.id: n for n in notices}
-
-    # 保持分配时间倒序
-    ordered = [notice_map[nid] for nid in notice_ids if nid in notice_map]
-
-    # 手机号脱敏（完整号需通过 viewPhone 接口按需获取）
-    notice_list = [n.to_dict() for n in ordered]
-    for item in notice_list:
-        item['phone'] = _mask_phone(item['phone'])
-
-    return jsonify(code=0, data={'notices': notice_list})
 
 
 @notice_bp.route('/viewPhone', methods=['POST'])
@@ -541,12 +548,24 @@ def view_phone():
     if not notice:
         return jsonify(code=404, msg='启事不存在'), 404
 
+    # 查询发布者实名状态
+    is_publisher_verified = False
+    publisher_real_name_masked = ''
+    if notice.user_id:
+        pub_user = User.query.get(notice.user_id)
+        if pub_user and pub_user.is_verified:
+            is_publisher_verified = True
+            publisher_real_name_masked = pub_user.to_dict().get('idCardNameMasked', '')
+
     return jsonify(code=0, data={
         'noticeId': str(notice.id),
         'name': notice.name,
         'phone': notice.phone,
-        'socialAccount': notice.social_account or ''
+        'socialAccount': notice.social_account or '',
+        'isPublisherVerified': is_publisher_verified,
+        'publisherRealNameMasked': publisher_real_name_masked
     })
+
 
 
 @notice_bp.route('/delete/<int:notice_id>', methods=['POST'])
@@ -571,8 +590,10 @@ def delete_notice(notice_id):
     if notice.user_id != user.id:
         return jsonify(code=403, msg='无权删除他人启事'), 403
 
-    # 先删除关联的浏览记录
+    # 先删除关联的浏览记录和意愿收藏记录
     NoticeView.query.filter_by(notice_id=notice_id).delete()
+    from models import NoticeWish
+    NoticeWish.query.filter_by(notice_id=notice_id).delete()
     # 清除启事上传在本地磁盘的图片
     if notice.images:
         delete_notice_images(notice.images)
@@ -622,4 +643,173 @@ def report_notice():
     db.session.commit()
 
     return jsonify(code=0, msg='举报已收到，平台将在24小时内严格审核处理')
+
+
+# ============================================================
+# 外部渠道数据接收开放接口
+# ============================================================
+
+def _parse_notice_item(item_data, channel_name):
+    """
+    辅助解析外部传入的单条启事数据（转为待审核 PendingNotice 对象）
+    """
+    raw_str = ''
+    if isinstance(item_data, str):
+        raw_str = item_data
+        extracted = extract_key_values(item_data)
+    elif isinstance(item_data, dict):
+        raw_str = json.dumps(item_data, ensure_ascii=False)
+        if 'text' in item_data and len(item_data) == 1:
+            extracted = extract_key_values(item_data.get('text', ''))
+        else:
+            extracted = item_data
+    else:
+        return None
+
+    # 年龄解析
+    age_val = 0
+    try:
+        age_val = int(extracted.get('age') or 0)
+    except (ValueError, TypeError):
+        pass
+
+    # 身高 / 体重解析
+    height_val = 0
+    try:
+        height_val = int(extracted.get('height') or 0)
+    except (ValueError, TypeError):
+        pass
+
+    weight_val = 0
+    try:
+        weight_val = int(extracted.get('weight') or 0)
+    except (ValueError, TypeError):
+        pass
+
+    # 图片处理（支持 list 或 JSON 字符串）
+    images = extracted.get('images', [])
+    if isinstance(images, list):
+        images_json = json.dumps(images, ensure_ascii=False)
+    elif isinstance(images, str):
+        images_json = images
+    else:
+        images_json = '[]'
+
+    # 体制内布尔转换
+    is_public_sector = False
+    raw_ps = extracted.get('isPublicSector')
+    if isinstance(raw_ps, bool):
+        is_public_sector = raw_ps
+    elif raw_ps is not None:
+        is_public_sector = str(raw_ps).lower() in ('true', '1', 'yes')
+
+    pending_notice = PendingNotice(
+        channel=channel_name or 'aibao',
+        phone=str(extracted.get('phone') or '').strip(),
+        name=str(extracted.get('name') or '').strip(),
+        nickname=str(extracted.get('nickname') or '').strip(),
+        gender=str(extracted.get('gender') or '').strip(),
+        age=age_val,
+        social_account=str(extracted.get('socialAccount') or extracted.get('wechat') or '').strip(),
+        occupation=str(extracted.get('occupation') or '').strip(),
+        income=str(extracted.get('income') or '').strip(),
+        is_public_sector=is_public_sector,
+        height=height_val,
+        weight=weight_val,
+        publisher_role=str(extracted.get('publisherRole') or '本人').strip(),
+        housing_location=str(extracted.get('housingLocation') or '本地').strip(),
+        images=images_json,
+        remark=str(extracted.get('remark') or '').strip(),
+        raw_data=raw_str,
+        status='pending',
+        created_at=datetime.utcnow()
+    )
+    return pending_notice
+
+
+@notice_bp.route('/receive', methods=['POST'])
+def receive_notice():
+    """
+    外部渠道启事数据接收接口（存入待审区，供管理后台预审批量入库）
+    校验要求：
+      - Headers:
+          Channel: aibao
+          Authorization: Bearer <token>
+    业务要求：
+      - 允许手机号重复暂存待审
+      - 支持接收单条启事或多条数组
+      - 支持结构化字典或自然语言文本提取
+    """
+    # 1. Header 渠道校验
+    channel = request.headers.get('Channel', '').strip()
+    expected_channel = current_app.config.get('OPEN_API_CHANNEL', 'aibao')
+    if not channel or channel.lower() != expected_channel.lower():
+        return jsonify(code=403, msg='渠道校验失败 (Invalid Channel)'), 403
+
+    # 2. Header Authorization Bearer Token 校验
+    auth_header = request.headers.get('Authorization', '').strip()
+    expected_token = current_app.config.get('OPEN_API_TOKEN', '')
+
+    # 未配置开放 API Token 时直接拒绝，避免空口令放行
+    if not expected_token:
+        return jsonify(code=503, msg='开放接口未配置授权 Token'), 503
+
+    if not auth_header:
+        return jsonify(code=401, msg='缺少授权凭证 (Authorization header missing)'), 401
+
+    token_parts = auth_header.split()
+    if len(token_parts) != 2 or token_parts[0].lower() != 'bearer':
+        return jsonify(code=401, msg='授权格式错误，需为 Bearer <token>'), 401
+
+    provided_token = token_parts[1].strip()
+    if provided_token != expected_token:
+        return jsonify(code=401, msg='无效的授权 Token (Invalid Token)'), 401
+
+    # 3. 数据解析与暂存
+    data = request.get_json(silent=True)
+    if data is None:
+        return jsonify(code=400, msg='请求体格式错误，必须为有效 JSON'), 400
+
+    items_to_process = []
+    if isinstance(data, list):
+        items_to_process = data
+    elif isinstance(data, dict):
+        if 'list' in data and isinstance(data['list'], list):
+            items_to_process = data['list']
+        else:
+            items_to_process = [data]
+    else:
+        return jsonify(code=400, msg='不支持的数据格式'), 400
+
+    if not items_to_process:
+        return jsonify(code=400, msg='接收的数据列表为空'), 400
+
+    pending_ids = []
+    errors = []
+
+    for idx, item in enumerate(items_to_process):
+        pending = _parse_notice_item(item, channel)
+        if not pending:
+            errors.append({'index': idx, 'msg': '数据无法解析'})
+            continue
+
+        if not pending.phone and not pending.name:
+            errors.append({'index': idx, 'msg': '启事姓名与联系方式不能同时为空'})
+            continue
+
+        db.session.add(pending)
+        db.session.flush()  # 获取自增 ID
+        pending_ids.append(pending.id)
+
+    db.session.commit()
+
+    return jsonify(
+        code=0,
+        msg=f'成功接收 {len(pending_ids)} 条启事，已存入待审核区',
+        data={
+            'receivedCount': len(pending_ids),
+            'pendingIds': pending_ids,
+            'errors': errors
+        }
+    )
 

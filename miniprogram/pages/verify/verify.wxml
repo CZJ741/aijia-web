@@ -1,0 +1,70 @@
+<!-- pages/verify/verify.wxml -->
+<view class="verify-page">
+  <!-- 顶部状态展示 -->
+  <view class="status-card {{isVerified ? 'status-verified' : 'status-unverified'}}">
+    <view class="status-icon-wrap">
+      <text class="status-icon">{{isVerified ? '🛡️' : '📝'}}</text>
+    </view>
+    <view class="status-meta">
+      <text class="status-title">{{isVerified ? '您已完成实名认证' : '开通发布人实名认证'}}</text>
+      <text class="status-desc" wx:if="{{isVerified}}">您的真实身份已核验无误，名下发布的启事享有专属【已实名】权威标识与优先推荐展示。</text>
+      <text class="status-desc" wx:else>信息直连权威身份核验库，认证后点亮专属【已实名】权威标识，提高信息真实度与沟通意愿。</text>
+    </view>
+  </view>
+
+  <!-- 已实名状态展示详情 -->
+  <view class="verified-detail-card" wx:if="{{isVerified}}">
+    <view class="detail-row">
+      <text class="detail-label">真实姓名</text>
+      <text class="detail-val">{{idCardNameMasked || '已核验'}}</text>
+    </view>
+    <view class="detail-row">
+      <text class="detail-label">身份证号</text>
+      <text class="detail-val">{{idCardNoMasked || '已加密保护'}}</text>
+    </view>
+    <view class="detail-row" wx:if="{{verifiedAt}}">
+      <text class="detail-label">认证时间</text>
+      <text class="detail-val">{{verifiedAt}}</text>
+    </view>
+    <view class="security-tip">
+      <text class="tip-icon">🔒</text>
+      <text class="tip-text">身份信息已采用国家标准哈希脱敏算法加密存储，仅供平台真实性校验，严格保护您的个人隐私。</text>
+    </view>
+    <button class="btn-back" bindtap="onGoBack">返回个人中心</button>
+  </view>
+
+  <!-- 未实名表单填写 -->
+  <view class="form-card" wx:else>
+    <view class="form-group">
+      <view class="form-item">
+        <text class="form-label">真实姓名</text>
+        <input class="form-input" placeholder="请输入身份证上的真实姓名" value="{{realName}}" bindinput="onRealNameInput" maxlength="15" />
+      </view>
+
+      <view class="form-item">
+        <text class="form-label">身份证号</text>
+        <input class="form-input" placeholder="请输入18位二代身份证号码" value="{{idCardNo}}" bindinput="onIdCardInput" maxlength="18" />
+      </view>
+    </view>
+
+    <!-- 授权与隐私勾选 -->
+    <view class="agree-box" bindtap="onToggleAgree">
+      <view class="checkbox {{agreePrivacy ? 'checked' : ''}}">
+        <text wx:if="{{agreePrivacy}}">✓</text>
+      </view>
+      <view class="agree-text">
+        我已阅读并同意
+        <text class="link" catchtap="onOpenPrivacy">《个人信息保护与实名授权协议》</text>
+        ，授权平台对身份证信息与姓名进行合法一致性核验。
+      </view>
+    </view>
+
+    <button class="btn-submit {{loading ? 'loading' : ''}}" bindtap="onSubmitVerify" disabled="{{loading}}">
+      {{loading ? '正在进行权威二要素比对...' : '立即提交实名认证'}}
+    </button>
+
+    <view class="privacy-notice">
+      <text>提示：单日最多支持提交3次核验，请务必核对姓名与证件号无误后再提交。</text>
+    </view>
+  </view>
+</view>

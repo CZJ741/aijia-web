@@ -127,12 +127,28 @@ def create_app():
                  "ALTER TABLE notices ADD COLUMN housing_location VARCHAR(20) DEFAULT '本地' COMMENT '住房位置' AFTER age"),
                 ('notices', 'social_account',
                  "ALTER TABLE notices ADD COLUMN social_account VARCHAR(100) DEFAULT '' COMMENT '社交账号' AFTER age"),
+                ('notices', 'education',
+                 "ALTER TABLE notices ADD COLUMN education VARCHAR(20) DEFAULT '' COMMENT '学历' AFTER income"),
+                ('pending_notices', 'education',
+                 "ALTER TABLE pending_notices ADD COLUMN education VARCHAR(20) DEFAULT '' COMMENT '学历' AFTER income"),
                 # 以下为会员订单表历史缺失字段（2026-09-15 补充）
                 ('membership_orders', 'order_no',
                  "ALTER TABLE membership_orders ADD COLUMN order_no VARCHAR(32) NULL COMMENT '商户订单号' AFTER id"),
                 ('membership_orders', 'transaction_id',
                  "ALTER TABLE membership_orders ADD COLUMN transaction_id VARCHAR(64) NULL COMMENT '微信支付交易单号' AFTER order_no"),
+                # 实名认证字段补齐
+                ('users', 'is_verified',
+                 "ALTER TABLE users ADD COLUMN is_verified TINYINT(1) DEFAULT 0 COMMENT '是否实名认证(0=未认证,1=已认证)'"),
+                ('users', 'id_card_name',
+                 "ALTER TABLE users ADD COLUMN id_card_name VARCHAR(20) DEFAULT '' COMMENT '真实姓名'"),
+                ('users', 'id_card_no_masked',
+                 "ALTER TABLE users ADD COLUMN id_card_no_masked VARCHAR(30) DEFAULT '' COMMENT '脱敏身份证号'"),
+                ('users', 'id_card_no_hash',
+                 "ALTER TABLE users ADD COLUMN id_card_no_hash VARCHAR(64) DEFAULT '' COMMENT '身份证SHA256防重'"),
+                ('users', 'verified_at',
+                 "ALTER TABLE users ADD COLUMN verified_at DATETIME NULL COMMENT '认证时间'"),
             ]
+
 
             with db.engine.begin() as conn:
                 for table, column, ddl in required_columns:

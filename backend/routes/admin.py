@@ -14,7 +14,7 @@ import re
 from datetime import datetime, timedelta
 from flask import Blueprint, request, jsonify, g
 from sqlalchemy import func, or_, and_, desc
-from models import db, User, Notice, NoticeView, MembershipOrder, Report, UserBlock
+from models import db, User, Notice, NoticeView, MembershipOrder, Report, UserBlock, PendingNotice
 from config import Config
 from services.extract_service import extract_key_values, try_parse_json
 from utils.admin_auth import generate_admin_token, admin_required
@@ -211,12 +211,20 @@ def admin_get_notices():
     total = query.count()
     items = query.order_by(Notice.id.desc()).offset((page - 1) * page_size).limit(page_size).all()
 
+    # 附带发布人实名状态
+    user_ids = {n.user_id for n in items if n.user_id}
+    verified_user_ids = set()
+    if user_ids:
+        verified_users = User.query.filter(User.id.in_(user_ids), User.is_verified == 1).all()
+        verified_user_ids = {u.id for u in verified_users}
+
     return jsonify(code=0, data={
         'total': total,
         'page': page,
         'pageSize': page_size,
-        'list': [item.to_dict() for item in items]
+        'list': [item.to_dict(is_publisher_verified=(item.user_id in verified_user_ids)) for item in items]
     })
+
 
 
 @admin_bp.route('/notices/<int:notice_id>', methods=['GET'])
@@ -279,12 +287,16 @@ def admin_delete_notice(notice_id):
     if not notice:
         return jsonify(code=404, msg='启事不存在'), 404
 
-    # 清理该启事对应的查看记录
-    NoticeView.query.filter_by(notice_id=notice.id).delete()
-    db.session.delete(notice)
-    db.session.commit()
-
-    return jsonify(code=0, msg='删除成功')
+    try:
+        # 清理该启事相关的附属记录（查看记录、举报记录）
+        NoticeView.query.filter_by(notice_id=notice.id).delete()
+        Report.query.filter_by(notice_id=notice.id).delete()
+        db.session.delete(notice)
+        db.session.commit()
+        return jsonify(code=0, msg='删除成功')
+    except Exception as e:
+        db.session.rollback()
+        return jsonify(code=500, msg=f'删除失败: {str(e)}'), 500
 
 
 @admin_bp.route('/notices/batch-delete', methods=['POST'])
@@ -296,11 +308,15 @@ def admin_batch_delete_notices():
     if not ids or not isinstance(ids, list):
         return jsonify(code=400, msg='请提供要删除的启事ID列表'), 400
 
-    NoticeView.query.filter(NoticeView.notice_id.in_(ids)).delete(synchronize_session=False)
-    Notice.query.filter(Notice.id.in_(ids)).delete(synchronize_session=False)
-    db.session.commit()
-
-    return jsonify(code=0, msg=f'成功批量删除 {len(ids)} 条启事')
+    try:
+        NoticeView.query.filter(NoticeView.notice_id.in_(ids)).delete(synchronize_session=False)
+        Report.query.filter(Report.notice_id.in_(ids)).delete(synchronize_session=False)
+        Notice.query.filter(Notice.id.in_(ids)).delete(synchronize_session=False)
+        db.session.commit()
+        return jsonify(code=0, msg=f'成功批量删除 {len(ids)} 条启事')
+    except Exception as e:
+        db.session.rollback()
+        return jsonify(code=500, msg=f'批量删除失败: {str(e)}'), 500
 
 
 # ============================================================
@@ -404,6 +420,34 @@ def admin_update_user_quota(user_id):
         'monthlyNoticeCount': user.monthly_notice_count,
         'dailyNoticeCount': user.daily_notice_count
     })
+
+
+@admin_bp.route('/users/<int:user_id>/verification', methods=['DELETE'])
+@admin_required
+def admin_reset_user_verification(user_id):
+    """管理员撤销用户实名认证（含真实姓名、脱敏证件号、证件哈希一并抹除）
+
+    抹除 id_card_no_hash 后，该身份证即被释放，可被本人或其他账号重新认证。
+    """
+    user = User.query.get(user_id)
+    if not user:
+        return jsonify(code=404, msg='用户不存在'), 404
+    if not user.is_verified:
+        return jsonify(code=400, msg='该用户当前未实名，无需撤销'), 400
+
+    # 昵称若由实名认证自动带入（与真实姓名一致），同步还原为手机号
+    if user.id_card_name and user.name == user.id_card_name:
+        user.name = user.phone
+
+    user.is_verified = 0
+    user.id_card_name = ''
+    user.id_card_no_masked = ''
+    user.id_card_no_hash = ''
+    user.verified_at = None
+    user.updated_at = datetime.utcnow()
+    db.session.commit()
+
+    return jsonify(code=0, msg='实名信息已撤销并清除', data=user.to_dict())
 
 
 # ============================================================
@@ -581,6 +625,7 @@ def extract_and_import():
         social_account=extracted.get('socialAccount', ''),
         occupation=extracted.get('occupation', ''),
         income=extracted.get('income', ''),
+        education=extracted.get('education', ''),
         is_public_sector=bool(extracted.get('isPublicSector', False)),
         height=int(extracted.get('height', 0) or 0),
         weight=int(extracted.get('weight', 0) or 0),
@@ -674,4 +719,227 @@ def admin_handle_report(report_id):
 
     db.session.commit()
     return jsonify(code=0, msg='处理完成', data=report.to_dict())
+
+
+# ============================================================
+# 八、第三方渠道同步数据预审与批量入库管理
+# ============================================================
+
+@admin_bp.route('/pending-notices', methods=['GET'])
+@admin_required
+def admin_get_pending_notices():
+    """获取待审启事列表（分页、渠道、状态、关键词筛选）"""
+    page = max(1, int(request.args.get('page', 1)))
+    page_size = min(100, max(1, int(request.args.get('pageSize', 10))))
+    status = request.args.get('status', 'pending')
+    channel = request.args.get('channel', '')
+    keyword = (request.args.get('keyword') or '').strip()
+
+    q = PendingNotice.query
+    if status and status != 'all':
+        q = q.filter(PendingNotice.status == status)
+    if channel:
+        q = q.filter(PendingNotice.channel == channel)
+    if keyword:
+        q = q.filter(
+            or_(
+                PendingNotice.name.like(f'%{keyword}%'),
+                PendingNotice.phone.like(f'%{keyword}%'),
+                PendingNotice.occupation.like(f'%{keyword}%'),
+                PendingNotice.remark.like(f'%{keyword}%')
+            )
+        )
+
+    q = q.order_by(PendingNotice.created_at.desc())
+    total = q.count()
+    items = q.offset((page - 1) * page_size).limit(page_size).all()
+
+    return jsonify(code=0, data={
+        'total': total,
+        'page': page,
+        'pageSize': page_size,
+        'list': [item.to_dict() for item in items]
+    })
+
+
+@admin_bp.route('/pending-notices/<int:pending_id>', methods=['GET'])
+@admin_required
+def admin_get_pending_notice_detail(pending_id):
+    """获取单条待审启事详情"""
+    p = PendingNotice.query.get(pending_id)
+    if not p:
+        return jsonify(code=404, msg='待审启事不存在'), 404
+    return jsonify(code=0, data=p.to_dict())
+
+
+@admin_bp.route('/pending-notices/batch-approve', methods=['POST'])
+@admin_required
+def admin_batch_approve_pending():
+    """
+    批量审核通过并入库
+    请求参数：
+      ids: [1, 2, 3]
+    """
+    data = request.get_json() or {}
+    ids = data.get('ids', [])
+    if not isinstance(ids, list) or not ids:
+        return jsonify(code=400, msg='请选择要入库的记录'), 400
+
+    pendings = PendingNotice.query.filter(
+        PendingNotice.id.in_(ids),
+        PendingNotice.status == 'pending'
+    ).all()
+
+    if not pendings:
+        return jsonify(code=400, msg='未找到符合待审状态的记录'), 400
+
+    approved_count = 0
+    now = datetime.utcnow()
+
+    for p in pendings:
+        notice = Notice(
+            user_id=0,
+            phone=p.phone or '',
+            name=p.name or '',
+            nickname=p.nickname or '',
+            gender=p.gender or '',
+            age=p.age or 0,
+            social_account=p.social_account or '',
+            occupation=p.occupation or '',
+            income=p.income or '',
+            is_public_sector=p.is_public_sector,
+            height=p.height or 0,
+            weight=p.weight or 0,
+            publisher_role=p.publisher_role or '本人',
+            housing_location=p.housing_location or '本地',
+            images=p.images or '[]',
+            remark=p.remark or '',
+            source=p.channel or 'aibao',
+            created_at=now,
+            updated_at=now
+        )
+        db.session.add(notice)
+        db.session.flush()
+
+        p.status = 'approved'
+        p.notice_id = notice.id
+        p.reviewed_at = now
+        approved_count += 1
+
+    db.session.commit()
+    return jsonify(code=0, msg=f'成功批量入库 {approved_count} 条启事', data={'approvedCount': approved_count})
+
+
+@admin_bp.route('/pending-notices/<int:pending_id>/approve', methods=['POST'])
+@admin_required
+def admin_single_approve_pending(pending_id):
+    """
+    单条审核通过并入库（支持在入库前修改字段）
+    """
+    p = PendingNotice.query.get(pending_id)
+    if not p:
+        return jsonify(code=404, msg='记录不存在'), 404
+    if p.status == 'approved':
+        return jsonify(code=400, msg='该记录已审核入库，请勿重复操作'), 400
+
+    data = request.get_json() or {}
+    # 允许管理员在入库前修正信息
+    name = str(data.get('name') if 'name' in data else p.name).strip()
+    phone = str(data.get('phone') if 'phone' in data else p.phone).strip()
+    gender = str(data.get('gender') if 'gender' in data else p.gender).strip()
+    age = int(data.get('age') if 'age' in data else p.age or 0)
+    social_account = str(data.get('socialAccount') if 'socialAccount' in data else p.social_account).strip()
+    occupation = str(data.get('occupation') if 'occupation' in data else p.occupation).strip()
+    income = str(data.get('income') if 'income' in data else p.income).strip()
+    is_public_sector = bool(data.get('isPublicSector') if 'isPublicSector' in data else p.is_public_sector)
+    height = int(data.get('height') if 'height' in data else p.height or 0)
+    weight = int(data.get('weight') if 'weight' in data else p.weight or 0)
+    publisher_role = str(data.get('publisherRole') if 'publisherRole' in data else p.publisher_role or '本人').strip()
+    housing_location = str(data.get('housingLocation') if 'housingLocation' in data else p.housing_location or '本地').strip()
+    remark = str(data.get('remark') if 'remark' in data else p.remark or '').strip()
+
+    images_val = p.images or '[]'
+    if 'images' in data:
+        images_val = json.dumps(data['images'], ensure_ascii=False) if isinstance(data['images'], list) else str(data['images'])
+
+    now = datetime.utcnow()
+    notice = Notice(
+        user_id=0,
+        phone=phone,
+        name=name,
+        nickname=p.nickname or '',
+        gender=gender,
+        age=age,
+        social_account=social_account,
+        occupation=occupation,
+        income=income,
+        is_public_sector=is_public_sector,
+        height=height,
+        weight=weight,
+        publisher_role=publisher_role,
+        housing_location=housing_location,
+        images=images_val,
+        remark=remark,
+        source=p.channel or 'aibao',
+        created_at=now,
+        updated_at=now
+    )
+    db.session.add(notice)
+    db.session.flush()
+
+    p.name = name
+    p.phone = phone
+    p.gender = gender
+    p.age = age
+    p.social_account = social_account
+    p.occupation = occupation
+    p.income = income
+    p.is_public_sector = is_public_sector
+    p.height = height
+    p.weight = weight
+    p.publisher_role = publisher_role
+    p.housing_location = housing_location
+    p.remark = remark
+    p.images = images_val
+
+    p.status = 'approved'
+    p.notice_id = notice.id
+    p.reviewed_at = now
+    db.session.commit()
+
+    return jsonify(code=0, msg='审核入库成功', data={'noticeId': notice.id})
+
+
+@admin_bp.route('/pending-notices/batch-reject', methods=['POST'])
+@admin_required
+def admin_batch_reject_pending():
+    """
+    批量拒绝/废弃记录
+    请求参数：
+      ids: [1, 2, 3]
+      reason: '拒绝理由' (可选)
+    """
+    data = request.get_json() or {}
+    ids = data.get('ids', [])
+    reason = str(data.get('reason') or '管理员审核未通过').strip()
+
+    if not isinstance(ids, list) or not ids:
+        return jsonify(code=400, msg='请选择要拒绝的记录'), 400
+
+    pendings = PendingNotice.query.filter(
+        PendingNotice.id.in_(ids),
+        PendingNotice.status == 'pending'
+    ).all()
+
+    if not pendings:
+        return jsonify(code=400, msg='未找到符合待审状态的记录'), 400
+
+    now = datetime.utcnow()
+    for p in pendings:
+        p.status = 'rejected'
+        p.reject_reason = reason
+        p.reviewed_at = now
+
+    db.session.commit()
+    return jsonify(code=0, msg=f'已将选中的 {len(pendings)} 条记录标记为拒绝')
 

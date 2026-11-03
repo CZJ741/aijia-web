@@ -5,7 +5,7 @@
       <text class="publish-title">{{isEdit ? '修改启事' : '发布启事'}}</text>
     </view>
     <view class="draft-action" wx:if="{{!isEdit}}">
-      <view class="btn-draft-save" bindtap="onSaveDraft">暂存草稿</view>
+      <view class="btn-draft-save" bindtap="onSaveDraft">暂存</view>
       <view class="btn-draft-clear" wx:if="{{hasDraft}}" bindtap="onClearDraft">清除暂存</view>
     </view>
   </view>
@@ -45,6 +45,7 @@
   </view>
 
   <!-- 必填信息 -->
+
   <view class="form-section card section-required">
     <view class="section-title">必填基本信息</view>
 

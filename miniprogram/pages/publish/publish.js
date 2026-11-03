@@ -27,6 +27,18 @@ Page({
     wx.switchTab({ url: '/pages/notice/notice' });
   },
 
+  // 复制文本
+  onCopyText(e) {
+    const text = e.currentTarget.dataset.text;
+    if (!text) return;
+    wx.setClipboardData({
+      data: String(text),
+      success: () => {
+        wx.showToast({ title: '已复制', icon: 'success' });
+      }
+    });
+  },
+
   // 预览照片
   onPreviewPhoto(e) {
     const current = e.currentTarget.dataset.src;

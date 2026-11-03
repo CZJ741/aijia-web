@@ -135,20 +135,20 @@
     <!-- 处理弹窗 -->
     <el-dialog
       v-model="dialogVisible"
-      :title="actionType === 'take_down' ? '确认下架被举报启事' : '确认驳回该举报'"
-      width="480px"
+      :title="actionType === 'take_down' ? '确认下架启事' : '确认驳回举报'"
+      width="460px"
       destroy-on-close
     >
       <div v-if="actionType === 'take_down'" style="margin-bottom: 12px; color: #f56c6c; font-size: 13px;">
-        ⚠️ 注意：下架操作将同步从平台物理下架/删除该启事以及相关推荐记录。
+        下架操作将同步删除该启事及相关推荐。
       </div>
       <el-form label-position="top">
-        <el-form-item label="处理批注 / 回复理由">
+        <el-form-item label="处理批注">
           <el-input
             v-model="handleRemark"
             type="textarea"
             :rows="3"
-            :placeholder="actionType === 'take_down' ? '请输入下架原因（默认为“违规已下架处理”）' : '请输入驳回理由（默认为“经核实不构成违规，驳回举报”）'"
+            :placeholder="actionType === 'take_down' ? '输入下架原因（默认：违规已下架处理）' : '输入驳回理由（默认：经核实不构成违规，驳回举报）'"
           />
         </el-form-item>
       </el-form>
@@ -156,7 +156,7 @@
         <span class="dialog-footer">
           <el-button @click="dialogVisible = false">取消</el-button>
           <el-button :type="actionType === 'take_down' ? 'danger' : 'primary'" :loading="submitting" @click="confirmHandle">
-            确定处理
+            确定
           </el-button>
         </span>
       </template>

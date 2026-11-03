@@ -4,14 +4,14 @@
       <div class="login-header">
         <span class="heart-icon">❤️</span>
         <h2>爱在黄冈</h2>
-        <p class="subtitle">相亲角运营管理平台</p>
+        <p class="subtitle">管理平台</p>
       </div>
 
       <el-form :model="form" :rules="rules" ref="formRef" class="login-form" @keyup.enter="handleLogin">
         <el-form-item prop="username">
           <el-input
             v-model="form.username"
-            placeholder="管理员用户名"
+            placeholder="账号"
             size="large"
             prefix-icon="User"
           />
@@ -21,7 +21,7 @@
           <el-input
             v-model="form.password"
             type="password"
-            placeholder="管理员密码"
+            placeholder="密码"
             size="large"
             prefix-icon="Lock"
             show-password
@@ -40,9 +40,6 @@
           </el-button>
         </el-form-item>
       </el-form>
-      <div class="footer-tip">
-        <span>默认超级管理员账号配置于后端环境</span>
-      </div>
     </div>
   </div>
 </template>

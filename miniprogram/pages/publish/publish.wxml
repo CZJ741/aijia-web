@@ -36,101 +36,150 @@
       <text class="empty-desc"></text>
     </view>
 
-    <!-- 完整启事卡片流 -->
+    <!-- 完整启事卡片流（独占一行，呈现全部信息，UI参考主页卡片） -->
     <view class="my-card {{item.gender === '男' ? 'gender-male' : 'gender-female'}}" wx:for="{{myNotices}}" wx:key="id">
-      <!-- 顶部轻奢装饰边条 -->
-      <view class="card-bar"></view>
+      <!-- 顶部轻奢双色渐变饰条 -->
+      <view class="card-accent-bar"></view>
 
-      <!-- 卡片头部：姓名/性别 + 操作按钮 -->
+      <!-- 卡片头部：姓名/胶囊/实名认证/发布人 + 操作按钮 -->
       <view class="card-head">
-        <view class="head-left">
-          <text class="user-name">{{item.name}}</text>
-          <view class="gender-pill {{item.gender === '男' ? 'pill-male' : 'pill-female'}}">
-            <text class="gender-symbol">{{item.gender === '男' ? '♂' : '♀'}}</text>
-            <text class="age-val" wx:if="{{item.age}}">{{item.age}}岁</text>
-            <text class="age-val" wx:else>{{item.gender}}</text>
+        <view class="head-user">
+          <view class="name-box">
+            <text class="user-name">{{item.name}}</text>
           </view>
-          <text class="role-tag" wx:if="{{item.publisherRole && item.publisherRole !== '本人'}}">{{item.publisherRole}}发布</text>
+          <!-- 性别与年龄精致组合标 -->
+          <view class="gender-badge {{item.gender === '男' ? 'badge-male' : 'badge-female'}}">
+            <text class="badge-icon">{{item.gender === '男' ? '♂' : '♀'}}</text>
+            <text class="badge-age" wx:if="{{item.age}}">{{item.age}}岁</text>
+            <text class="badge-age" wx:else>{{item.gender}}</text>
+          </view>
+          <!-- 实名认证标签 -->
+          <view class="verify-badge {{item.isPublisherVerified ? 'verified' : 'unverified'}}">
+            <text class="verify-icon">{{item.isPublisherVerified ? '🛡️' : '⚠️'}}</text>
+            <text class="verify-text">{{item.isPublisherVerified ? '已认证' : '未认证'}}</text>
+          </view>
+          <!-- 发布人身份角标 -->
+          <text class="role-badge" wx:if="{{item.publisherRole}}">{{item.publisherRole}}发布</text>
         </view>
 
-        <!-- 右上角精简操作按钮 -->
+        <!-- 右侧操作按钮组 -->
         <view class="head-actions">
-          <view class="btn-pill btn-pill-edit" bindtap="onEditNotice" data-notice="{{item}}">
-            <text class="btn-pill-text">编辑</text>
+          <view class="btn-action-mini btn-action-edit" bindtap="onEditNotice" data-notice="{{item}}">
+            <text class="action-mini-icon">✏️</text>
+            <text>编辑</text>
           </view>
-          <view class="btn-pill btn-pill-del" bindtap="onDeleteNotice" data-id="{{item.id}}" data-name="{{item.name}}">
-            <text class="btn-pill-text">删除</text>
+          <view class="btn-action-mini btn-action-del" bindtap="onDeleteNotice" data-id="{{item.id}}" data-name="{{item.name}}">
+            <text class="action-mini-icon">🗑️</text>
+            <text>删除</text>
           </view>
         </view>
       </view>
 
-      <!-- 属性列表（单行列表排布） -->
-      <view class="card-meta-list">
-        <view class="meta-row">
-          <text class="meta-name">性别</text>
-          <text class="meta-val">{{item.gender}}</text>
+      <!-- 核心信息结构化清单（单行优雅列表） -->
+      <view class="card-info-list">
+        <!-- 性别 -->
+        <view class="info-cell" wx:if="{{item.gender}}">
+          <text class="cell-label">性别</text>
+          <text class="cell-val">{{item.gender}}</text>
         </view>
 
-        <view class="meta-row" wx:if="{{item.age}}">
-          <text class="meta-name">年龄</text>
-          <text class="meta-val num">{{item.age}} 岁</text>
+        <!-- 年龄 -->
+        <view class="info-cell" wx:if="{{item.age}}">
+          <text class="cell-label">年龄</text>
+          <text class="cell-val font-num">{{item.age}} 岁</text>
         </view>
 
-        <view class="meta-row" wx:if="{{item.housingLocation}}">
-          <text class="meta-name">住房</text>
-          <view class="meta-val">
+        <!-- 住房 -->
+        <view class="info-cell" wx:if="{{item.housingLocation}}">
+          <text class="cell-label">住房</text>
+          <view class="cell-val">
             <text class="status-tag tag-house">{{item.housingLocation}}房</text>
           </view>
         </view>
 
-        <view class="meta-row" wx:if="{{item.height}}">
-          <text class="meta-name">身高</text>
-          <text class="meta-val num">{{item.height}} cm</text>
+        <!-- 身高 -->
+        <view class="info-cell" wx:if="{{item.height}}">
+          <text class="cell-label">身高</text>
+          <text class="cell-val font-num">{{item.height}} cm</text>
         </view>
 
-        <view class="meta-row" wx:if="{{item.weight}}">
-          <text class="meta-name">体重</text>
-          <text class="meta-val num">{{item.weight}} kg</text>
+        <!-- 体重 -->
+        <view class="info-cell" wx:if="{{item.weight}}">
+          <text class="cell-label">体重</text>
+          <text class="cell-val font-num">{{item.weight}} kg</text>
         </view>
 
-        <view class="meta-row" wx:if="{{item.occupation}}">
-          <text class="meta-name">职业</text>
-          <text class="meta-val">{{item.occupation}}</text>
+        <!-- 职业 -->
+        <view class="info-cell" wx:if="{{item.occupation}}">
+          <text class="cell-label">职业</text>
+          <text class="cell-val">{{item.occupation}}</text>
         </view>
 
-        <view class="meta-row" wx:if="{{item.isPublicSector}}">
-          <text class="meta-name">体制内</text>
-          <view class="meta-val">
+        <!-- 体制内单位 -->
+        <view class="info-cell" wx:if="{{item.isPublicSector}}">
+          <text class="cell-label">单位性质</text>
+          <view class="cell-val">
             <text class="status-tag tag-sector">✓ 体制内单位</text>
           </view>
         </view>
 
-        <view class="meta-row" wx:if="{{item.income}}">
-          <text class="meta-name">收入</text>
-          <text class="meta-val highlight">{{item.income}}</text>
+        <!-- 收入 -->
+        <view class="info-cell" wx:if="{{item.income}}">
+          <text class="cell-label">收入</text>
+          <text class="cell-val font-highlight">{{item.income}}</text>
         </view>
 
-        <view class="meta-row" wx:if="{{item.socialAccount}}">
-          <text class="meta-name">社交账号</text>
-          <text class="meta-val">{{item.socialAccount}}</text>
-        </view>
-
-        <view class="meta-row" wx:if="{{item.phone}}">
-          <text class="meta-name">联系电话</text>
-          <text class="meta-val phone-text">{{item.phone}}</text>
+        <!-- 学历 -->
+        <view class="info-cell" wx:if="{{item.education}}">
+          <text class="cell-label">学历</text>
+          <text class="cell-val">{{item.education}}</text>
         </view>
       </view>
 
-      <!-- 个人备注 -->
+      <!-- 个人备注与补充要求（卡片引用式样，完整展现不截断） -->
       <view class="card-quote" wx:if="{{item.remark}}">
-        <view class="quote-head">
-          <text class="quote-tag">备注：</text>
+        <view class="quote-header">
+          <text class="quote-dot">❝</text>
+          <text class="quote-title">个人简介与择偶要求</text>
         </view>
-        <text class="quote-content">{{item.remark}}</text>
+        <text class="quote-text">{{item.remark}}</text>
       </view>
 
-      <!-- 照片画廊 -->
+      <!-- 联系方式卡片条（明文展示 + 一键复制按钮） -->
+      <view class="card-contact-box">
+        <view class="contact-row" wx:if="{{item.phone}}">
+          <view class="contact-label-wrap">
+            <text class="contact-icon">📞</text>
+            <text class="contact-label">联系电话</text>
+          </view>
+          <view class="contact-val-wrap">
+            <text class="contact-value phone-highlight">{{item.phone}}</text>
+            <view class="btn-copy-chip" catchtap="onCopyText" data-text="{{item.phone}}">
+              <text class="copy-text">复制</text>
+            </view>
+          </view>
+        </view>
+
+        <view class="contact-row" wx:if="{{item.socialAccount}}">
+          <view class="contact-label-wrap">
+            <text class="contact-icon">💬</text>
+            <text class="contact-label">社交账号</text>
+          </view>
+          <view class="contact-val-wrap">
+            <text class="contact-value">{{item.socialAccount}}</text>
+            <view class="btn-copy-chip" catchtap="onCopyText" data-text="{{item.socialAccount}}">
+              <text class="copy-text">复制</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 照片风采展示（多图平铺网格，点击大图预览） -->
       <view class="card-photos" wx:if="{{item.images && item.images.length > 0}}">
+        <view class="photos-title-row">
+          <text class="photos-title">风采照片</text>
+          <text class="photos-count">（共 {{item.images.length}} 张，点击可查看大图）</text>
+        </view>
         <view class="photos-grid">
           <image
             wx:for="{{item.images}}"

@@ -9,6 +9,7 @@
     "pages/publish/publish",
     "pages/publish-edit/publish-edit",
     "pages/my/my",
+    "pages/verify/verify",
     "pages/privacy/privacy"
   ],
   "window": {

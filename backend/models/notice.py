@@ -16,7 +16,8 @@ class Notice(db.Model):
     age = db.Column(db.Integer, default=0)
     social_account = db.Column(db.String(100), default='')
     occupation = db.Column(db.String(50), default='')
-    income = db.Column(db.String(20), default='')
+    income = db.Column(db.String(50), default='')
+    education = db.Column(db.String(20), default='')  # 学历（高中及以下、大专、本科、硕士、博士等）
     is_public_sector = db.Column(db.Boolean, default=False)
     height = db.Column(db.Integer, default=0)
     weight = db.Column(db.Integer, default=0)
@@ -31,7 +32,7 @@ class Notice(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
-    def to_dict(self):
+    def to_dict(self, is_publisher_verified=None):
         images_list = []
         if self.images:
             try:
@@ -44,6 +45,7 @@ class Notice(db.Model):
             '_id': str(self.id),          # 兼容前端
             'userId': str(self.user_id),
             'publisherRole': self.publisher_role or '本人',
+            'isPublisherVerified': bool(is_publisher_verified) if is_publisher_verified is not None else False,
             'phone': self.phone,
             'name': self.name,
             'nickname': self.nickname,
@@ -53,6 +55,7 @@ class Notice(db.Model):
             'housingLocation': self.housing_location or '本地',
             'occupation': self.occupation,
             'income': self.income,
+            'education': self.education or '',
             'isPublicSector': self.is_public_sector,
             'height': self.height,
             'weight': self.weight,
@@ -61,5 +64,6 @@ class Notice(db.Model):
             'remark': self.remark or '',
             'createdAt': self.created_at.isoformat() if self.created_at else None
         }
+
 
 

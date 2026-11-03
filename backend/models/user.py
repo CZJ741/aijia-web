@@ -33,7 +33,24 @@ class User(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
+    # 实名认证
+    is_verified = db.Column(db.SmallInteger, default=0, index=True)  # 0: 未认证, 1: 已认证
+    id_card_name = db.Column(db.String(20), default='')  # 真实姓名
+    id_card_no_masked = db.Column(db.String(30), default='')  # 脱敏身份证号（如 420106********1234）
+    id_card_no_hash = db.Column(db.String(64), default='', index=True)  # SHA256 防一证多绑
+    verified_at = db.Column(db.DateTime, nullable=True)  # 认证通过时间
+
     def to_dict(self):
+        # 姓名脱敏展示：张三 -> 张*，欧阳六 -> 欧**
+        masked_real_name = ''
+        if self.id_card_name:
+            if len(self.id_card_name) <= 1:
+                masked_real_name = self.id_card_name
+            elif len(self.id_card_name) == 2:
+                masked_real_name = self.id_card_name[0] + '*'
+            else:
+                masked_real_name = self.id_card_name[0] + '*' * (len(self.id_card_name) - 2) + self.id_card_name[-1]
+
         return {
             'id': self.id,
             'phone': self.phone,
@@ -47,5 +64,9 @@ class User(db.Model):
             'weight': self.weight,
             'membershipType': self.membership_type,
             'membershipExpire': self.membership_expire.isoformat() if self.membership_expire else None,
+            'isVerified': bool(self.is_verified),
+            'idCardNameMasked': masked_real_name,
+            'idCardNoMasked': self.id_card_no_masked or '',
+            'verifiedAt': self.verified_at.isoformat() if self.verified_at else None,
             'createdAt': self.created_at.isoformat() if self.created_at else None
         }

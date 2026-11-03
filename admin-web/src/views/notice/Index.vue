@@ -82,14 +82,16 @@
         <el-table-column type="selection" width="50" align="center" />
         <el-table-column prop="id" label="ID" width="70" align="center" />
 
-        <el-table-column label="姓名/昵称" min-width="120">
+        <el-table-column label="姓名/昵称" min-width="140">
           <template #default="{ row }">
             <div class="name-cell">
               <span class="real-name">{{ row.name }}</span>
               <span v-if="row.nickname" class="nickname">({{ row.nickname }})</span>
+              <el-tag v-if="row.isPublisherVerified" type="success" size="small" effect="plain" style="margin-left: 6px;">🛡️已实名</el-tag>
             </div>
           </template>
         </el-table-column>
+
 
         <el-table-column prop="gender" label="性别" width="70" align="center">
           <template #default="{ row }">
@@ -179,7 +181,7 @@
     <!-- 编辑抽屉弹窗 -->
     <el-drawer
       v-model="editVisible"
-      :title="editForm.id ? '编辑相亲启事资料' : '查看相亲启事详情'"
+      :title="editForm.id ? '编辑启事' : '启事详情'"
       size="520px"
     >
       <el-form :model="editForm" label-width="90px" class="edit-form">

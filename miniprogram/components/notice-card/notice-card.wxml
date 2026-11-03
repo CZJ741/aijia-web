@@ -16,10 +16,16 @@
         <text class="age-text" wx:if="{{age}}">{{age}}岁</text>
         <text class="gender-text" wx:else>{{notice.gender}}</text>
       </view>
+      <!-- 实名认证专属尊贵标识 -->
+      <view class="verified-badge" wx:if="{{notice.isPublisherVerified}}">
+        <text class="verified-icon">🛡️</text>
+        <text class="verified-text">已实名</text>
+      </view>
     </view>
     <view class="head-badges" wx:if="{{notice.publisherRole && notice.publisherRole !== '本人'}}">
       <text class="role-badge">{{notice.publisherRole}}发布</text>
     </view>
+
   </view>
 
   <!-- 核心数据单行规范排列表 -->

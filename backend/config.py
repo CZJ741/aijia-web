@@ -70,7 +70,7 @@ class Config:
 
     # 微信小程序与微信支付配置 (优先环境变量，次选 微信支付配置.txt，再选默认值)
     WX_APP_ID = os.getenv('WX_APP_ID', 'wx1a4d12553ae2c86b')               # 小程序 AppID
-    WX_APP_SECRET = os.getenv('WX_APP_SECRET', '67ea6ab4ddd4a33f6f757d68f7392115')                   # 小程序 AppSecret (code2session 用)
+    WX_APP_SECRET = os.getenv('WX_APP_SECRET', '')                   # 小程序 AppSecret (code2session 用)
     WX_MCH_ID = os.getenv('WX_MCH_ID', _txt_config.get('wx.merchantId', ''))
     WX_MCH_NAME = os.getenv('WX_MCH_NAME', _txt_config.get('wx.merchantName', ''))
     WX_API_V3_KEY = os.getenv('WX_API_V3_KEY', _txt_config.get('wx.apiV3Key', ''))
@@ -87,15 +87,30 @@ class Config:
     WX_PAY_NOTIFY_URL = os.getenv('WX_PAY_NOTIFY_URL', 'https://love.yourdomain.com/api/membership/notify') # 支付成功异步回调公网地址
     WX_PAY_MOCK_ENABLED = os.getenv('WX_PAY_MOCK_ENABLED', 'false').lower() in ('true', '1', 'yes') # 是否启用模拟支付兜底
 
-    # 阿里云短信配置
-    ALIYUN_ACCESS_KEY_ID = os.getenv('ALIYUN_ACCESS_KEY_ID', '')
-    ALIYUN_ACCESS_KEY_SECRET = os.getenv('ALIYUN_ACCESS_KEY_SECRET', '')
-    ALIYUN_SMS_SIGN_NAME = os.getenv('ALIYUN_SMS_SIGN_NAME', '')
-    ALIYUN_SMS_TEMPLATE_CODE = os.getenv('ALIYUN_SMS_TEMPLATE_CODE', '')
+    # 腾讯云短信配置
+    TENCENTCLOUD_SECRET_ID = os.getenv('TENCENTCLOUD_SECRET_ID', '')
+    TENCENTCLOUD_SECRET_KEY = os.getenv('TENCENTCLOUD_SECRET_KEY', '')
+    TENCENTCLOUD_SMS_SDK_APP_ID = os.getenv('TENCENTCLOUD_SMS_SDK_APP_ID', '')
+    TENCENTCLOUD_SMS_SIGN_NAME = os.getenv('TENCENTCLOUD_SMS_SIGN_NAME', '')
+    TENCENTCLOUD_SMS_TEMPLATE_ID = os.getenv('TENCENTCLOUD_SMS_TEMPLATE_ID', '')
+    TENCENTCLOUD_SMS_REGION = os.getenv('TENCENTCLOUD_SMS_REGION', 'ap-guangzhou')
 
     # 管理员后台配置
     ADMIN_USERNAME = os.getenv('ADMIN_USERNAME', 'admin')
-    ADMIN_PASSWORD = os.getenv('ADMIN_PASSWORD', os.getenv('INIT_DATA_PASSWORD', 'admin123456'))
-    ADMIN_TOKEN_SECRET = os.getenv('ADMIN_TOKEN_SECRET', 'love-in-hg-admin-token-secret-2026')
+    ADMIN_PASSWORD = os.getenv('ADMIN_PASSWORD', os.getenv('INIT_DATA_PASSWORD', ''))
+    ADMIN_TOKEN_SECRET = os.getenv('ADMIN_TOKEN_SECRET', '')
+    # 未配置签名密钥时拒绝签发管理端 Token，避免使用可预测的默认值
+    ADMIN_TOKEN_SECRET_IS_SET = bool(ADMIN_TOKEN_SECRET)
+
+    # 第三方接口接入配置 (开放 API)
+    OPEN_API_CHANNEL = os.getenv('OPEN_API_CHANNEL', 'aibao')
+    OPEN_API_TOKEN = os.getenv('OPEN_API_TOKEN', '')
+
+    # 阿里云实名认证配置
+    ALIBABA_CLOUD_ACCESS_KEY_ID = os.getenv('ALIBABA_CLOUD_ACCESS_KEY_ID', '')
+    ALIBABA_CLOUD_ACCESS_KEY_SECRET = os.getenv('ALIBABA_CLOUD_ACCESS_KEY_SECRET', '')
+    ALIBABA_CLOUD_CLOUDAUTH_SCENE_ID = os.getenv('ALIBABA_CLOUD_CLOUDAUTH_SCENE_ID', '')
+    ALIYUN_ID_VERIFY_APPCODE = os.getenv('ALIYUN_ID_VERIFY_APPCODE', '')
+
 
 

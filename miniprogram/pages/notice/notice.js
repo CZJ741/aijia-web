@@ -28,20 +28,16 @@ Page({
     // 数据
     assignedNotices: [],
     myNotices: [],
-    historyNotices: [],
 
     // 瀑布流分列
     assignedLeft: [],
     assignedRight: [],
     myLeft: [],
     myRight: [],
-    historyLeft: [],
-    historyRight: [],
 
     // 加载状态
     loading: false,
     loadingMy: false,
-    loadingHistory: false,
 
     // 详情弹窗（包含全部信息：姓名、属性、照片画廊、联系方式）
     showDetailModal: false,
@@ -74,8 +70,6 @@ Page({
       this.initData();
     } else if (this.data.activeTab === 'mine' && this.data.isLoggedIn) {
       this.loadMyNotices();
-    } else if (this.data.activeTab === 'history' && this.data.isLoggedIn) {
-      this.loadHistoryNotices();
     }
   },
 
@@ -180,26 +174,6 @@ Page({
       console.error('加载我的启事失败:', err);
     }
     this.setData({ loadingMy: false });
-  },
-
-  // 加载历史分配的启事
-  async loadHistoryNotices() {
-    this.setData({ loadingHistory: true });
-    try {
-      const res = await api.getNoticeHistory();
-      if (res.code === 0) {
-        const list = res.data.notices || [];
-        const { left, right } = this.splitColumns(list);
-        this.setData({
-          historyNotices: list,
-          historyLeft: left,
-          historyRight: right
-        });
-      }
-    } catch (err) {
-      console.error('加载历史启事失败:', err);
-    }
-    this.setData({ loadingHistory: false });
   },
 
   // 估算卡片高度，用于瀑布流分列（单位 rpx，近似即可）
@@ -398,8 +372,6 @@ Page({
     this.setData({ activeTab: tab, hasReachedBottom: false });
     if (tab === 'mine') {
       this.loadMyNotices();
-    } else if (tab === 'history') {
-      this.loadHistoryNotices();
     }
   },
 
@@ -581,10 +553,7 @@ Page({
     this.setData({
       assignedNotices: this.data.assignedNotices.filter(filterFn),
       assignedLeft: this.data.assignedLeft.filter(filterFn),
-      assignedRight: this.data.assignedRight.filter(filterFn),
-      historyNotices: this.data.historyNotices.filter(filterFn),
-      historyLeft: this.data.historyLeft.filter(filterFn),
-      historyRight: this.data.historyRight.filter(filterFn)
+      assignedRight: this.data.assignedRight.filter(filterFn)
     });
   },
 
@@ -618,8 +587,6 @@ Page({
     } else if (this.data.isLoggedIn) {
       if (this.data.activeTab === 'mine') {
         await this.loadMyNotices();
-      } else if (this.data.activeTab === 'history') {
-        await this.loadHistoryNotices();
       }
     }
     wx.stopPullDownRefresh();

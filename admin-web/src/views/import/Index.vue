@@ -3,28 +3,23 @@
     <el-card shadow="never" class="box-card">
       <template #header>
         <div class="card-header">
-          <span class="card-title">📝 智能长文本提取与入库</span>
-          <el-tag size="small" type="success">AI / 规则双引擎驱动</el-tag>
+          <span class="card-title">长文本录入</span>
         </div>
       </template>
-
-      <div class="import-tip">
-        支持粘贴长文本、微信征婚群转发内容、个人自述。系统将智能抽取出姓名、性别、年龄、身高、体重、职业、收入、体制内判断、房产等字段。您可以<strong>先解析预览并进行二次人工校对修改</strong>，确认无误后再入库保存。
-      </div>
 
       <el-input
         v-model="importText"
         type="textarea"
-        :rows="7"
-        placeholder="请在此粘贴非标准相亲文本，例如：&#10;女孩子96年冬天的，名字叫张晓雪，身高163，体重100斤。目前在黄冈市中心医院做编制内护士，在万达附近有套房。有意联系阿姨电话：13971786523..."
+        :rows="6"
+        placeholder="粘贴相亲长文本或标准字段内容..."
       />
 
       <div class="btn-group">
         <el-button type="primary" :loading="extracting" @click="handleExtractPreview">
-          <el-icon><MagicStick /></el-icon> 智能解析提取（预览）
+          <el-icon><MagicStick /></el-icon> 解析
         </el-button>
-        <el-button @click="fillSample">
-          <el-icon><DocumentCopy /></el-icon> 填入示例测试文本
+        <el-button @click="sampleDialogVisible = true">
+          <el-icon><DocumentCopy /></el-icon> 示例文本
         </el-button>
         <el-button @click="clearAll">
           <el-icon><Delete /></el-icon> 清空
@@ -32,17 +27,44 @@
       </div>
     </el-card>
 
+    <!-- 示例测试文本选择弹窗 -->
+    <el-dialog
+      v-model="sampleDialogVisible"
+      title="示例测试文本"
+      width="720px"
+      destroy-on-close
+    >
+      <div class="sample-list">
+        <div v-for="(sample, idx) in sampleList" :key="idx" class="sample-item">
+          <div class="sample-item-header">
+            <div class="sample-title-area">
+              <span class="sample-title">{{ sample.title }}</span>
+            </div>
+            <div class="sample-actions">
+              <el-button size="small" @click="copyText(sample.content)">
+                <el-icon><CopyDocument /></el-icon> 复制
+              </el-button>
+              <el-button size="small" type="primary" plain @click="applySample(sample.content)">
+                填入
+              </el-button>
+            </div>
+          </div>
+          <div class="sample-content">{{ sample.content }}</div>
+        </div>
+      </div>
+      <template #footer>
+        <el-button @click="sampleDialogVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
+
     <!-- 提取预览与确认入库卡片 -->
     <el-card v-if="previewForm" shadow="never" class="preview-card">
       <template #header>
         <div class="card-header">
           <div class="header-left">
-            <span class="card-title">🔍 提取结果预览与校对</span>
+            <span class="card-title">解析结果核对</span>
             <el-tag v-if="isExisting" type="danger" style="margin-left: 10px;">
-              ⚠️ 手机号已存在已有启事：{{ existingNotice?.name }} (ID: {{ existingNotice?.id }})
-            </el-tag>
-            <el-tag v-else type="info" style="margin-left: 10px;">
-              可直接在表单中微调纠偏
+              手机号已存在：{{ existingNotice?.name }} (ID: {{ existingNotice?.id }})
             </el-tag>
           </div>
           <div>
@@ -53,7 +75,7 @@
               :loading="importing"
               @click="handleConfirmImport"
             >
-              <el-icon><Check /></el-icon> 确认无误，正式入库
+              <el-icon><Check /></el-icon> 确认入库
             </el-button>
           </div>
         </div>
@@ -185,6 +207,7 @@
 import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { CopyDocument } from '@element-plus/icons-vue'
 import { extractPreview, extractAndImport } from '../../api'
 
 const router = useRouter()
@@ -197,14 +220,64 @@ const previewForm = ref(null)
 const isExisting = ref(false)
 const existingNotice = ref(null)
 const lastSavedNotice = ref(null)
+const sampleDialogVisible = ref(false)
 
-const sampleText = `【帮邻居阿姨家姑娘找对象】
-女孩子96年冬天的，属鼠，名字叫张晓雪，人长得清秀白净，身高1米63，体重大概100斤出头。目前在黄冈市中心医院做编制内护士，工作稳定待遇不错，公积金社保都齐全。父母都在黄州城区开超市，家里在万达附近全款有套大三居。姑娘平时圈子比较小，性格文静贤惠，会做饭。
-期望男方：黄冈本地人或者定居在黄冈，92-96年为佳，身高173以上，大专或本科学历，工作稳定有上进心，不抽烟少喝酒。
-有意者请联系阿姨电话：13971786523，微信同号，非诚勿扰！`
+const sampleList = [
+  {
+    title: '父母帮寻女方（体制内教师）',
+    content: '【父母帮寻】姑娘97年生的，28岁，名字叫周雅欣，净身高1米65，体重102斤。现在黄冈市实验小学任在编教师，工作稳定。家里在保利江锦小区全款商品房一套。微信号即手机号：13871928374，微信同号。择偶要求：希望男方在体制内或国企工作，32岁以内，身高175cm以上，有房有担当。'
+  },
+  {
+    title: '男生自荐（公务员）',
+    content: '男生94年出生，实际年龄31岁，名叫陈子昂，身高1米78，体重140斤。目前在黄冈市区直机关做公务员，年收入12万左右。在碧桂园城央半岛有房一套，代步车一辆。加V：cza_1994，联系电话：15972839102。期望：想找一位黄州本地或工作在黄冈的姑娘，性格温柔善良，工作稳定，年龄相仿。'
+  },
+  {
+    title: '亲友代发（创业自营）',
+    content: '帮我表弟介绍对象，小伙子98年出生，全名李俊杰，大家叫我小杰，身高180cm，体重70公斤。自主创业做自营电商公司，年薪30万+。在万达公馆有商品房，有车。联系电话：18671569023，微信号：ljj_jack88。择偶标准：期望对方大专及以上学历，善良孝顺。'
+  },
+  {
+    title: '朋友代发（在编医护）',
+    content: '帮朋友发一个：女孩子99年出生，26岁，名字叫赵思涵，净身高1米62，体重96斤。目前在市中心医院做在编护士，月薪8000左右。在东坡外滩附近有房一套。联系电联：13687132456，微信同号。择偶要求：想找黄冈本地小伙，26-30岁之间，身体健康无不良嗜好，踏实本分。'
+  },
+  {
+    title: '标准字段格式',
+    content: `姓名：刘博文
+性别：男
+年龄：29岁
+身高：176cm
+体重：135斤
+职业：供电局国企工程师
+收入：15万
+是否体制内：是
+住房位置：楚天花园商品房一套
+手机号：15171345678
+微信号：lbw_power97
+择偶要求：希望对方性格温和，在黄州有稳定工作，彼此三观契合。`
+  }
+]
 
-const fillSample = () => {
-  importText.value = sampleText
+const copyText = async (text) => {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text)
+    } else {
+      const textarea = document.createElement('textarea')
+      textarea.value = text
+      document.body.appendChild(textarea)
+      textarea.select()
+      document.execCommand('copy')
+      document.body.removeChild(textarea)
+    }
+    ElMessage.success('文本已复制到剪贴板')
+  } catch (err) {
+    ElMessage.error('复制失败，请手动选取复制')
+  }
+}
+
+const applySample = (text) => {
+  importText.value = text
+  sampleDialogVisible.value = false
+  ElMessage.success('已填入文本框')
 }
 
 const clearAll = () => {
@@ -334,5 +407,68 @@ const handleConfirmImport = async () => {
 .header-left {
   display: flex;
   align-items: center;
+}
+
+.sample-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 520px;
+  overflow-y: auto;
+  padding-right: 6px;
+}
+
+.sample-item {
+  border: 1px solid #ebeef5;
+  border-radius: 8px;
+  padding: 12px 14px;
+  background-color: #fafafa;
+  transition: all 0.2s;
+}
+
+.sample-item:hover {
+  border-color: #c6e2ff;
+  background-color: #f5f9ff;
+}
+
+.sample-item-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.sample-title-area {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sample-num {
+  font-weight: 700;
+  color: #409eff;
+  font-size: 14px;
+}
+
+.sample-title {
+  font-weight: 600;
+  font-size: 14px;
+  color: #303133;
+}
+
+.sample-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.sample-content {
+  font-size: 13px;
+  color: #555;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  background-color: #ffffff;
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px dashed #dcdfe6;
 }
 </style>

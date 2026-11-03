@@ -44,6 +44,12 @@ const routes = [
         meta: { title: '投诉与违规举报', icon: 'Warning' }
       },
       {
+        path: 'pending',
+        name: 'Pending',
+        component: () => import('../views/pending/Index.vue'),
+        meta: { title: '待审启事(同步)', icon: 'Tickets' }
+      },
+      {
         path: 'import',
         name: 'Import',
         component: () => import('../views/import/Index.vue'),

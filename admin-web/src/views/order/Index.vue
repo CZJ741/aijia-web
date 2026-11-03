@@ -56,7 +56,7 @@
 
         <el-table-column prop="transactionId" label="微信支付单号" min-width="210">
           <template #default="{ row }">
-            <span class="code-font">{{ row.transactionId || '尚未产生微信流水' }}</span>
+            <span class="code-font">{{ row.transactionId || '-' }}</span>
           </template>
         </el-table-column>
 
