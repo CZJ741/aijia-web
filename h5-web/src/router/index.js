@@ -13,6 +13,12 @@ const routes = [
     meta: { title: '婚恋信息', showTab: true }
   },
   {
+    path: '/wish',
+    name: 'Wish',
+    component: () => import('@/views/wish/Index.vue'),
+    meta: { title: '我的心动', showTab: true }
+  },
+  {
     path: '/publish',
     name: 'Publish',
     component: () => import('@/views/publish/Index.vue'),
@@ -41,7 +47,11 @@ const routes = [
 
 const router = createRouter({
   history: createWebHashHistory(),
-  routes
+  routes,
+  // 页面切换回到顶部；浏览器前进/后退时保留原位置
+  scrollBehavior(to, from, savedPosition) {
+    return savedPosition || { top: 0 }
+  }
 })
 
 router.beforeEach((to, from, next) => {

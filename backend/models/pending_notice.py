@@ -17,13 +17,14 @@ class PendingNotice(db.Model):
     age = db.Column(db.Integer, default=0)
     social_account = db.Column(db.String(100), default='')
     occupation = db.Column(db.String(50), default='')
-    income = db.Column(db.String(50), default='')
+    income = db.Column(db.Numeric(6, 1), nullable=True)  # 年收入（万元/年）
     education = db.Column(db.String(20), default='')
     is_public_sector = db.Column(db.Boolean, default=False)
     height = db.Column(db.Integer, default=0)
     weight = db.Column(db.Integer, default=0)
     publisher_role = db.Column(db.String(20), default='本人')
-    housing_location = db.Column(db.String(20), default='本地')
+    work_city = db.Column(db.String(50), default='')  # 工作城市（自由文本）
+    housing_location = db.Column(db.String(50), default='')  # 房产城市（自由文本）
     images = db.Column(db.Text, default='[]')
     remark = db.Column(db.Text, default='')
     raw_data = db.Column(db.Text, default='')  # 原始推送报文或备注
@@ -54,13 +55,14 @@ class PendingNotice(db.Model):
             'age': self.age,
             'socialAccount': self.social_account,
             'occupation': self.occupation,
-            'income': self.income,
+            'income': float(self.income) if self.income is not None else None,
             'education': self.education or '',
             'isPublicSector': self.is_public_sector,
             'height': self.height,
             'weight': self.weight,
             'publisherRole': self.publisher_role or '本人',
-            'housingLocation': self.housing_location or '本地',
+            'workCity': self.work_city or '',
+            'housingLocation': self.housing_location or '',
             'images': images_list,
             'remark': self.remark or '',
             'status': self.status,

@@ -16,10 +16,13 @@ CREATE TABLE IF NOT EXISTS users (
     gender          VARCHAR(2)   DEFAULT '' COMMENT '性别(男/女)',
     birthday        VARCHAR(10)  DEFAULT '' COMMENT '生日(YYYY-MM-DD)',
     occupation      VARCHAR(50)  DEFAULT '' COMMENT '职业',
-    income          VARCHAR(20)  DEFAULT '' COMMENT '收入范围',
+    income          DECIMAL(6,1) NULL      COMMENT '年收入(万元/年)',
     is_public_sector TINYINT(1)  DEFAULT 0 COMMENT '是否体制内',
     height          INT          DEFAULT 0 COMMENT '身高(cm)',
     weight          INT          DEFAULT 0 COMMENT '体重(kg)',
+
+    -- 登录
+    password_hash   VARCHAR(255) NOT NULL DEFAULT '' COMMENT '登录密码哈希',
 
     -- 会员
     membership_type        VARCHAR(10)  DEFAULT 'free' COMMENT 'free/member/vip',
@@ -61,16 +64,19 @@ CREATE TABLE IF NOT EXISTS notices (
     gender          VARCHAR(2)   DEFAULT '' COMMENT '性别',
     age             INT          DEFAULT 0  COMMENT '年龄',
     social_account  VARCHAR(100) DEFAULT '' COMMENT '社交账号',
-    housing_location VARCHAR(20) DEFAULT '本地' COMMENT '住房位置(本地/外地)',
+    work_city       VARCHAR(50)  DEFAULT '' COMMENT '工作城市(自由文本)',
+    housing_location VARCHAR(50) DEFAULT '' COMMENT '房产城市(自由文本)',
     occupation      VARCHAR(50)  DEFAULT '' COMMENT '职业',
-    income          VARCHAR(50)  DEFAULT '' COMMENT '年收入',
+    income          DECIMAL(6,1) NULL      COMMENT '年收入(万元/年)',
     education       VARCHAR(20)  DEFAULT '' COMMENT '学历',
     is_public_sector TINYINT(1)  DEFAULT 0 COMMENT '是否体制内',
     height          INT          DEFAULT 0 COMMENT '身高(cm)',
     weight          INT          DEFAULT 0 COMMENT '体重(kg)',
     images          TEXT         COMMENT '照片列表(JSON数组，最多9张)',
     source          VARCHAR(20)  DEFAULT 'user' COMMENT '来源(user/seed/import)',
+    view_count      INT          DEFAULT 0 COMMENT '公开浏览量',
     remark          TEXT         COMMENT '备注',
+    card_style      VARCHAR(20)  DEFAULT 'ticket' COMMENT '卡片样式(letter信笺/ticket票券)',
 
 
 

@@ -33,16 +33,28 @@
         </div>
       </div>
 
-      <div class="form-item">
-        <span class="form-label">联系方式 <span class="required">*</span></span>
-        <input
-          class="form-input disabled-input"
-          type="tel"
-          maxlength="11"
-          placeholder="登录手机号自动关联"
-          :value="form.phone"
-          disabled
-        />
+      <!-- 联系方式与姓名并排展示 -->
+      <div class="form-row">
+        <div class="form-col">
+          <span class="form-label">联系方式 <span class="required">*</span></span>
+          <input
+            class="form-input disabled-input"
+            type="tel"
+            maxlength="11"
+            placeholder="登录手机号自动关联"
+            :value="form.phone"
+            disabled
+          />
+        </div>
+        <div class="form-col">
+          <span class="form-label">姓名 <span class="required">*</span></span>
+          <input
+            v-model.trim="form.name"
+            class="form-input"
+            placeholder="请输入姓名"
+            maxlength="10"
+          />
+        </div>
       </div>
 
       <!-- 实名认证提示条（仅未认证用户展示；已认证用户完全不展示，避免打扰） -->
@@ -52,27 +64,16 @@
         @click="handleOpenVerify"
       >
         <div class="banner-left">
-          <span class="banner-icon">✨</span>
+          <span class="banner-icon"><van-icon name="info-o" /></span>
           <div class="banner-texts">
             <span class="banner-title">建议完成发布人实名认证</span>
-            <span class="banner-desc">通过真实身份核验后，启事点亮【已实名】权威特殊标识，大幅提升信任度</span>
+            <span class="banner-desc">真实身份核验后，可点亮【已实名】标识</span>
           </div>
         </div>
         <div class="banner-right">
           <span class="banner-btn-text">去认证</span>
           <span class="arrow">›</span>
         </div>
-      </div>
-
-      <div class="form-item">
-
-        <span class="form-label">姓名 <span class="required">*</span></span>
-        <input
-          v-model.trim="form.name"
-          class="form-input"
-          placeholder="请输入姓名"
-          maxlength="10"
-        />
       </div>
 
       <div class="form-item">
@@ -110,26 +111,24 @@
           />
         </div>
         <div class="form-col">
-          <span class="form-label">住房位置 <span class="required">*</span></span>
-          <div class="radio-group-wrap">
-            <div
-              class="radio-option"
-              :class="{ active: form.housingLocation === '本地' }"
-              @click="form.housingLocation = '本地'"
-            >
-              <div class="radio-circle" :class="{ checked: form.housingLocation === '本地' }"></div>
-              <span class="radio-label">本地</span>
-            </div>
-            <div
-              class="radio-option"
-              :class="{ active: form.housingLocation === '外地' }"
-              @click="form.housingLocation = '外地'"
-            >
-              <div class="radio-circle" :class="{ checked: form.housingLocation === '外地' }"></div>
-              <span class="radio-label">外地</span>
-            </div>
-          </div>
+          <span class="form-label">工作城市 <span class="required">*</span></span>
+          <input
+            v-model.trim="form.workCity"
+            class="form-input"
+            placeholder="如 武汉"
+            maxlength="20"
+          />
         </div>
+      </div>
+
+      <div class="form-item">
+        <span class="form-label">房产城市 <span class="required">*</span></span>
+        <input
+          v-model.trim="form.housingLocation"
+          class="form-input"
+          placeholder="如 黄冈"
+          maxlength="20"
+        />
       </div>
     </div>
 
@@ -220,35 +219,17 @@
         </div>
         <div class="form-col">
           <span class="form-label">年收入</span>
-          <div class="inline-select-container">
-            <div
-              class="picker-value inline-dropdown-trigger"
-              :class="{ placeholder: !form.income, active: showIncomeDropdown }"
-              @click="showIncomeDropdown = !showIncomeDropdown"
-            >
-              <span class="trigger-label">{{ form.income || '请选择' }}</span>
-              <span class="trigger-arrow" :class="{ open: showIncomeDropdown }">▾</span>
-            </div>
-
-            <!-- 就地展开的下拉菜单选项浮层 -->
-            <div v-if="showIncomeDropdown" class="inline-dropdown-menu">
-              <div
-                v-for="item in incomeOptions"
-                :key="item"
-                class="inline-dropdown-item"
-                :class="{ selected: form.income === item }"
-                @click="onSelectIncome(item)"
-              >
-                <span>{{ item }}</span>
-                <span v-if="form.income === item" class="item-check">✓</span>
-              </div>
-            </div>
-            <!-- 点击背景遮罩关闭就地下拉 -->
-            <div
-              v-if="showIncomeDropdown"
-              class="inline-dropdown-backdrop"
-              @click="showIncomeDropdown = false"
-            ></div>
+          <div class="income-input-wrap">
+            <input
+              v-model="form.income"
+              class="form-input"
+              type="number"
+              inputmode="decimal"
+              min="0"
+              step="0.1"
+              placeholder=""
+            />
+            <span class="income-unit">万元</span>
           </div>
         </div>
       </div>
@@ -312,13 +293,13 @@
         </div>
       </div>
 
-      <!-- 社交账号 -->
+      <!-- 微信号 -->
       <div class="form-item">
-        <span class="form-label">社交账号</span>
+        <span class="form-label">微信号</span>
         <input
           v-model.trim="form.socialAccount"
           class="form-input"
-          placeholder="请输入微信号/QQ等社交账号"
+          placeholder="请输入微信号"
         />
       </div>
 
@@ -368,20 +349,9 @@ const existingNoticeId = ref(null)
 const hasDraft = ref(false)
 const submitting = ref(false)
 const fileInputRef = ref(null)
-const showIncomeDropdown = ref(false)
 const showEducationDropdown = ref(false)
 
 const publisherRoles = ['本人', '父母', '亲戚', '朋友']
-
-const incomeOptions = [
-  '3万以下',
-  '3-5万',
-  '5-10万',
-  '10-20万',
-  '20-30万',
-  '30-50万',
-  '50万以上'
-]
 
 const educationOptions = [
   '高中及以下',
@@ -391,11 +361,6 @@ const educationOptions = [
   '硕士',
   '博士及以上'
 ]
-
-const onSelectIncome = (item) => {
-  form.income = item
-  showIncomeDropdown.value = false
-}
 
 const onSelectEducation = (item) => {
   form.education = item
@@ -408,6 +373,7 @@ const form = reactive({
   name: '',
   gender: '',
   age: '',
+  workCity: '',
   housingLocation: '',
   occupation: '',
   isPublicSector: null,
@@ -486,6 +452,7 @@ const onClearDraft = () => {
     form.name = ''
     form.gender = ''
     form.age = ''
+    form.workCity = ''
     form.housingLocation = ''
     form.occupation = ''
     form.isPublicSector = null
@@ -593,9 +560,22 @@ const onSubmit = async () => {
     showToast('年龄请输入18至100之间的整数')
     return
   }
-  if (!form.housingLocation) {
-    showToast('请选择住房位置')
+  if (!form.workCity) {
+    showToast('请输入工作城市')
     return
+  }
+  if (!form.housingLocation) {
+    showToast('请输入房产城市')
+    return
+  }
+
+  let incomeNum = null
+  if (form.income !== '' && form.income !== null) {
+    incomeNum = Number(form.income)
+    if (isNaN(incomeNum) || incomeNum < 0 || incomeNum > 100000) {
+      showToast('请输入正确的年收入')
+      return
+    }
   }
 
   const payload = {
@@ -604,11 +584,12 @@ const onSubmit = async () => {
     name: form.name,
     gender: form.gender,
     age: ageNum,
+    workCity: form.workCity,
     housingLocation: form.housingLocation,
     images: images.value,
     occupation: form.occupation || '',
     isPublicSector: form.isPublicSector,
-    income: form.income || '',
+    income: incomeNum,
     height: form.height ? parseInt(form.height, 10) : null,
     weight: form.weight ? parseInt(form.weight, 10) : null,
     socialAccount: form.socialAccount || '',
@@ -667,10 +648,11 @@ onMounted(() => {
       form.name = editData.name || ''
       form.gender = editData.gender || ''
       form.age = editData.age || ''
+      form.workCity = editData.workCity || ''
       form.housingLocation = editData.housingLocation || ''
       form.occupation = editData.occupation || ''
       form.isPublicSector = typeof editData.isPublicSector === 'boolean' ? editData.isPublicSector : (editData.is_system_staff || null)
-      form.income = editData.income || editData.income_level || ''
+      form.income = editData.income ?? ''
       form.height = editData.height || ''
       form.weight = editData.weight || ''
       form.socialAccount = editData.socialAccount || editData.wechat || ''
@@ -750,7 +732,7 @@ onMounted(() => {
 }
 
 .btn-draft-save {
-  font-size: 11.5px;
+  font-size: 12px;
   color: #e74c3c;
   background: #fdf2f2;
   border: 1px solid #fecaca;
@@ -766,8 +748,8 @@ onMounted(() => {
 }
 
 .btn-draft-clear {
-  font-size: 11.5px;
-  color: #94a3b8;
+  font-size: 12px;
+  color: var(--text-secondary);
   padding: 4px 6px;
   cursor: pointer;
 }
@@ -803,7 +785,9 @@ onMounted(() => {
 }
 
 .banner-icon {
-  font-size: 20px;
+  display: flex;
+  align-items: center;
+  color: var(--warning-color);
 }
 
 .banner-texts {
@@ -815,12 +799,12 @@ onMounted(() => {
 .banner-title {
   font-size: 13px;
   font-weight: 700;
-  color: #1f2937;
+  color: var(--text-main);
 }
 
 .banner-desc {
-  font-size: 10px;
-  color: #64748b;
+  font-size: 12px;
+  color: var(--text-secondary);
   line-height: 1.3;
 }
 
@@ -846,7 +830,7 @@ onMounted(() => {
 
 .banner-right .arrow {
   font-size: 15px;
-  color: #9ca3af;
+  color: var(--text-secondary);
 }
 
 /* 板块标题 */
@@ -884,7 +868,7 @@ onMounted(() => {
 }
 
 .section-subtitle {
-  font-size: 11px;
+  font-size: 12px;
   color: #999;
 }
 
@@ -935,13 +919,33 @@ onMounted(() => {
 
 .form-input.disabled-input {
   background: #eef3f8 !important;
-  color: #94a3b8;
+  color: var(--text-secondary);
   border-color: #e2e8f0;
 }
 
 .form-input.input-required {
   border-color: #cbdcf0;
   background-color: #f4f8fe;
+}
+
+/* 年收入输入框：右侧固定单位 */
+.income-input-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.income-input-wrap .form-input {
+  padding-right: 42px;
+}
+
+.income-unit {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  pointer-events: none;
 }
 
 /* 下拉展示值框 */
@@ -960,7 +964,7 @@ onMounted(() => {
 }
 
 .picker-value.placeholder {
-  color: #94a3b8;
+  color: var(--text-secondary);
 }
 
 /* 就地下拉菜单容器及浮层 */
@@ -991,7 +995,7 @@ onMounted(() => {
 
 .trigger-arrow {
   font-size: 12px;
-  color: #94a3b8;
+  color: var(--text-secondary);
   transition: transform 0.2s ease;
   flex-shrink: 0;
   margin-left: 4px;
@@ -1032,7 +1036,7 @@ onMounted(() => {
   justify-content: space-between;
   padding: 8px 12px;
   font-size: 12.5px;
-  color: #334155;
+  color: var(--text-regular);
   cursor: pointer;
   transition: background-color 0.15s;
 }
@@ -1128,7 +1132,7 @@ onMounted(() => {
 
 .radio-label {
   font-size: 12.5px;
-  color: #334155;
+  color: var(--text-regular);
   font-weight: 500;
   line-height: 1;
 }
@@ -1221,7 +1225,7 @@ onMounted(() => {
   left: 0;
   bottom: 0;
   padding: 1px 5px;
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.5;
   color: #ffffff;
   background: rgba(255, 94, 98, 0.92);
@@ -1277,13 +1281,13 @@ onMounted(() => {
 
 .uploader-add-icon {
   font-size: 18px;
-  color: #9ca3af;
+  color: var(--text-secondary);
   line-height: 1;
   margin-bottom: 2px;
 }
 
 .uploader-add-text {
-  font-size: 10px;
+  font-size: 12px;
   color: #6b7280;
 }
 
@@ -1318,8 +1322,8 @@ onMounted(() => {
   position: absolute;
   right: 7px;
   bottom: 4px;
-  font-size: 10.5px;
-  color: #94a3b8;
+  font-size: 12px;
+  color: var(--text-secondary);
 }
 
 /* 提交按钮（小程序同款红橙渐变大圆角按钮） */
@@ -1350,4 +1354,5 @@ onMounted(() => {
   opacity: 0.6;
   cursor: not-allowed;
 }
+
 </style>

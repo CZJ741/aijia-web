@@ -156,14 +156,20 @@
           </el-col>
 
           <el-col :xs="24" :sm="12" :md="12">
-            <el-form-item label="月/年收入">
-              <el-input v-model="previewForm.income" placeholder="收入状况" />
+            <el-form-item label="年收入(万元)">
+              <el-input-number v-model="previewForm.income" :min="0" :max="100000" :step="0.1" :precision="1" style="width: 100%" />
             </el-form-item>
           </el-col>
 
           <el-col :xs="24" :sm="24" :md="12">
-            <el-form-item label="住房位置">
-              <el-input v-model="previewForm.housingLocation" placeholder="住房位置" />
+            <el-form-item label="工作城市">
+              <el-input v-model="previewForm.workCity" placeholder="如 武汉" />
+            </el-form-item>
+          </el-col>
+
+          <el-col :xs="24" :sm="24" :md="12">
+            <el-form-item label="房产城市">
+              <el-input v-model="previewForm.housingLocation" placeholder="如 黄冈" />
             </el-form-item>
           </el-col>
 
@@ -249,7 +255,8 @@ const sampleList = [
 职业：供电局国企工程师
 收入：15万
 是否体制内：是
-住房位置：楚天花园商品房一套
+工作城市：武汉
+房产城市：黄冈市黄州区
 手机号：15171345678
 微信号：lbw_power97
 择偶要求：希望对方性格温和，在黄州有稳定工作，彼此三观契合。`
@@ -312,8 +319,9 @@ const handleExtractPreview = async () => {
         isPublicSector: Boolean(ext.isPublicSector),
         socialAccount: ext.socialAccount || '',
         occupation: ext.occupation || '',
-        income: ext.income || '',
-        housingLocation: ext.housingLocation || '本地',
+        income: ext.income ?? null,
+        workCity: ext.workCity || '',
+        housingLocation: ext.housingLocation || '',
         remark: ext.remark || ''
       }
       isExisting.value = Boolean(res.data.isExisting)

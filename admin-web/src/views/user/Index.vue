@@ -95,7 +95,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" width="290" fixed="right" align="center">
+        <el-table-column label="操作" width="390" fixed="right" align="center">
           <template #default="{ row }">
             <el-button type="primary" link size="small" @click="handleOpenMemberDialog(row)">
               修改会员
@@ -118,6 +118,19 @@
               </template>
             </el-popconfirm>
             <el-button v-else type="info" link size="small" disabled>未实名</el-button>
+            <el-popconfirm
+              title="确认重置该用户的登录密码？重置后该用户会被强制下线"
+              width="260"
+              confirm-button-text="确认重置"
+              cancel-button-text="取消"
+              @confirm="handleResetPassword(row)"
+            >
+              <template #reference>
+                <el-button type="danger" link size="small" :loading="resettingPwdId === row.id">
+                  重置密码
+                </el-button>
+              </template>
+            </el-popconfirm>
           </template>
         </el-table-column>
       </el-table>
@@ -192,13 +205,14 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { getUsers, updateUserMembership, updateUserQuota, resetUserVerification } from '../../api'
+import { getUsers, updateUserMembership, updateUserQuota, resetUserVerification, resetUserPassword } from '../../api'
 
 const loading = ref(false)
 const list = ref([])
 const total = ref(0)
 const saving = ref(false)
 const resettingId = ref(null)
+const resettingPwdId = ref(null)
 
 const query = reactive({
   page: 1,
@@ -325,6 +339,19 @@ const handleResetVerification = async (row) => {
   } catch (e) {
   } finally {
     resettingId.value = null
+  }
+}
+
+const handleResetPassword = async (row) => {
+  resettingPwdId.value = row.id
+  try {
+    const res = await resetUserPassword(row.id)
+    if (res.code === 0) {
+      ElMessage.success('密码已重置为默认密码')
+    }
+  } catch (e) {
+  } finally {
+    resettingPwdId.value = null
   }
 }
 

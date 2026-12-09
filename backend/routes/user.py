@@ -1,24 +1,21 @@
 # backend/routes/user.py
 """用户信息"""
 from datetime import datetime
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, g
 from models import db, User, Notice, NoticeView, MembershipOrder, UserBlock, NoticeWish
 from services.quota_service import get_membership_limit, get_quota_info
 from utils.sms_service import sms_service
 from utils.file_cleaner import delete_notice_images
 from utils.wechat_security import WeChatSecurity
+from utils.request_user import get_request_user, login_required
 
 user_bp = Blueprint('user', __name__)
 
 
 @user_bp.route('/profile', methods=['POST'])
+@login_required()
 def update_profile():
-    user_id = request.headers.get('X-User-Id', '')
-    if not user_id.isdigit():
-        return jsonify(code=401, msg='请先登录'), 401
-    user = db.session.get(User, int(user_id))
-    if not user:
-        return jsonify(code=401, msg='用户不存在'), 401
+    user = g.user
 
     data = request.get_json(silent=True) or {}
     name = data.get('name')
@@ -36,15 +33,8 @@ def update_profile():
 
 @user_bp.route('/profile', methods=['GET'])
 def get_profile():
-    """获取用户信息及配额"""
-    user_id = request.args.get('userId') or request.headers.get('X-User-Id')
-    phone = request.args.get('phone')
-
-    user = None
-    if user_id:
-        user = User.query.get(int(user_id))
-    elif phone:
-        user = User.query.filter_by(phone=phone).first()
+    """获取用户信息及配额（仅登录本人可读，不再支持按手机号公开查询）"""
+    user = get_request_user(prefer_query=True)
 
     if not user:
         return jsonify(code=401, msg='用户不存在'), 401
@@ -79,20 +69,13 @@ def get_profile():
 
 
 @user_bp.route('/notices', methods=['GET'])
+@login_required(prefer_query=True)
 def get_my_notices():
     """获取我的启事列表（按user_id或手机号匹配）"""
-
-    user_id = request.args.get('userId') or request.headers.get('X-User-Id')
-
-    if not user_id:
-        return jsonify(code=401, msg='请先登录'), 401
-
-    user = User.query.get(int(user_id))
-    if not user:
-        return jsonify(code=401, msg='用户不存在'), 401
+    user = g.user
 
     notices = Notice.query.filter(
-        (Notice.user_id == int(user_id)) | (Notice.phone == user.phone)
+        (Notice.user_id == user.id) | (Notice.phone == user.phone)
     ).order_by(Notice.created_at.desc()).all()
 
     # 携带发布人实名状态（当前用户如果已实名，名下启事即为已实名）
@@ -104,15 +87,10 @@ def get_my_notices():
 
 
 @user_bp.route('/wishes', methods=['GET'])
+@login_required(prefer_query=True)
 def get_my_wishes():
     """获取当前登录用户的意愿/心动启事列表"""
-    user_id = request.args.get('userId') or request.headers.get('X-User-Id')
-    if not user_id:
-        return jsonify(code=401, msg='请先登录'), 401
-
-    user = User.query.get(int(user_id))
-    if not user:
-        return jsonify(code=401, msg='用户不存在'), 401
+    user = g.user
 
     # 查询该用户的意愿记录，按加入时间倒序
     wishes = NoticeWish.query.filter_by(user_id=user.id).order_by(NoticeWish.created_at.desc()).all()
@@ -140,15 +118,10 @@ def get_my_wishes():
 
 
 @user_bp.route('/wish/toggle', methods=['POST'])
+@login_required()
 def toggle_wish():
     """加入/取消加入意愿列表"""
-    user_id = request.headers.get('X-User-Id')
-    if not user_id:
-        return jsonify(code=401, msg='请先登录'), 401
-
-    user = User.query.get(int(user_id))
-    if not user:
-        return jsonify(code=401, msg='用户不存在'), 401
+    user = g.user
 
     data = request.get_json() or {}
     notice_id = data.get('noticeId')
@@ -177,25 +150,20 @@ def toggle_wish():
 @user_bp.route('/wish/ids', methods=['GET'])
 def get_my_wish_ids():
     """快速获取当前用户已收藏的启事 ID 列表（用于批量点亮红心）"""
-    user_id = request.headers.get('X-User-Id')
-    if not user_id:
+    user = get_request_user()
+    if not user:
         return jsonify(code=0, data={'wishIds': []})
 
-    wishes = NoticeWish.query.filter_by(user_id=int(user_id)).all()
+    wishes = NoticeWish.query.filter_by(user_id=user.id).all()
     return jsonify(code=0, data={'wishIds': [w.notice_id for w in wishes]})
 
 
 
 @user_bp.route('/deleteAccount', methods=['POST'])
+@login_required(prefer_query=True)
 def delete_account():
     """注销账号：短信验证码校验后，删除用户及其全部关联数据与上传图片（启事、查看记录、会员订单）"""
-    user_id = request.args.get('userId') or request.headers.get('X-User-Id')
-    if not user_id:
-        return jsonify(code=401, msg='请先登录'), 401
-
-    user = User.query.get(int(user_id))
-    if not user:
-        return jsonify(code=401, msg='用户不存在'), 401
+    user = g.user
 
     # 1. 强安全校验：必须验证短信验证码，防误操作或他人盗用
     data = request.get_json(silent=True) or {}
@@ -249,15 +217,10 @@ def delete_account():
 
 
 @user_bp.route('/block', methods=['POST'])
+@login_required(message='请先登录后再操作')
 def block_user():
     """UGC 用户拉黑/屏蔽接口（审核合规刚需）"""
-    user_id = request.headers.get('X-User-Id')
-    if not user_id:
-        return jsonify(code=401, msg='请先登录后再操作'), 401
-
-    user = User.query.get(int(user_id))
-    if not user:
-        return jsonify(code=401, msg='用户不存在'), 401
+    user = g.user
 
     data = request.get_json() or {}
     target_user_id = data.get('targetUserId')
@@ -287,15 +250,10 @@ def block_user():
 
 
 @user_bp.route('/verify', methods=['POST'])
+@login_required()
 def submit_verification():
     """实名认证提交接口"""
-    user_id = request.headers.get('X-User-Id')
-    if not user_id:
-        return jsonify(code=401, msg='请先登录'), 401
-
-    user = User.query.get(int(user_id))
-    if not user:
-        return jsonify(code=401, msg='用户不存在'), 401
+    user = g.user
 
     if user.is_verified:
         return jsonify(code=400, msg='您已完成实名认证，无需重复认证'), 400
@@ -341,15 +299,10 @@ def submit_verification():
 
 
 @user_bp.route('/verify/status', methods=['GET'])
+@login_required()
 def get_verification_status():
     """获取实名认证状态"""
-    user_id = request.headers.get('X-User-Id')
-    if not user_id:
-        return jsonify(code=401, msg='请先登录'), 401
-
-    user = User.query.get(int(user_id))
-    if not user:
-        return jsonify(code=401, msg='用户不存在'), 401
+    user = g.user
 
     return jsonify(code=0, data={
         'isVerified': bool(user.is_verified),

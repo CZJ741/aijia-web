@@ -1,5 +1,4 @@
 # backend/tests/test_verification.py
-import pytest
 from services.verification.mock_provider import MockVerificationProvider
 from services.verification.service import VerificationService
 

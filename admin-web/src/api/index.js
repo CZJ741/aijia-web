@@ -20,6 +20,7 @@ export const getUsers = (params) => request.get('/users', { params })
 export const updateUserMembership = (userId, data) => request.put(`/users/${userId}/membership`, data)
 export const updateUserQuota = (userId, data) => request.put(`/users/${userId}/quota`, data)
 export const resetUserVerification = (userId) => request.delete(`/users/${userId}/verification`)
+export const resetUserPassword = (userId) => request.post(`/users/${userId}/reset-password`)
 
 // 5. 订单管理
 export const getOrders = (params) => request.get('/orders', { params })

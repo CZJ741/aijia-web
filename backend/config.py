@@ -102,6 +102,25 @@ class Config:
     # 未配置签名密钥时拒绝签发管理端 Token，避免使用可预测的默认值
     ADMIN_TOKEN_SECRET_IS_SET = bool(ADMIN_TOKEN_SECRET)
 
+    # 用户端登录 Token（H5 / 小程序）
+    # 独立密钥优先；未单独配置时复用 ADMIN_TOKEN_SECRET，保证存量部署升级后仍可登录。
+    # 两者载荷结构不同（uid vs username），互不通用。
+    USER_TOKEN_SECRET = os.getenv('USER_TOKEN_SECRET') or ADMIN_TOKEN_SECRET
+    USER_TOKEN_EXPIRE_SECONDS = int(os.getenv('USER_TOKEN_EXPIRE_DAYS', '30')) * 86400
+    # 兼容期开关：为 true 时仍接受旧客户端传来的 X-User-Id / userId。
+    # 所有客户端升级完成、存量用户重新登录后，应置为 false 并重启，旧方式即彻底失效。
+    USER_TOKEN_LEGACY_HEADER_ENABLED = os.getenv(
+        'USER_TOKEN_LEGACY_HEADER_ENABLED', 'true'
+    ).lower() in ('true', '1', 'yes')
+
+    # 短信验证码风控（验证码已成为唯一登录凭证，必须限频）
+    SMS_CODE_SEND_INTERVAL_SECONDS = int(os.getenv('SMS_CODE_SEND_INTERVAL_SECONDS', '60'))
+    SMS_CODE_DAILY_LIMIT = int(os.getenv('SMS_CODE_DAILY_LIMIT', '10'))
+    SMS_CODE_MAX_ATTEMPTS = int(os.getenv('SMS_CODE_MAX_ATTEMPTS', '5'))
+
+    # 注册后自动生成的默认登录密码（H5 端手机号 + 密码登录）
+    DEFAULT_USER_PASSWORD = os.getenv('DEFAULT_USER_PASSWORD', '11111')
+
     # 第三方接口接入配置 (开放 API)
     OPEN_API_CHANNEL = os.getenv('OPEN_API_CHANNEL', 'aibao')
     OPEN_API_TOKEN = os.getenv('OPEN_API_TOKEN', '')

@@ -20,13 +20,6 @@
           </el-select>
         </el-form-item>
 
-        <el-form-item label="房产归属">
-          <el-select v-model="query.housingLocation" placeholder="全部" clearable style="width: 110px">
-            <el-option label="本地" value="本地" />
-            <el-option label="外地" value="外地" />
-          </el-select>
-        </el-form-item>
-
         <el-form-item label="体制内">
           <el-select v-model="query.isPublicSector" placeholder="全部" clearable style="width: 110px">
             <el-option label="体制内" value="true" />
@@ -111,15 +104,22 @@
 
         <el-table-column prop="occupation" label="职业" min-width="120" show-overflow-tooltip />
 
-        <el-table-column prop="income" label="月收入" min-width="100" align="center" />
+        <el-table-column prop="income" label="年收入" min-width="100" align="center">
+          <template #default="{ row }">{{ row.income != null ? `${row.income}万` : '-' }}</template>
+        </el-table-column>
 
-        <el-table-column label="房产/体制" min-width="120" align="center">
+        <el-table-column label="工作/房产" min-width="150" align="center">
           <template #default="{ row }">
-            <el-tag size="small" type="info" style="margin-right: 4px;">{{ row.housingLocation }}</el-tag>
+            <el-tag size="small" type="info" style="margin-right: 4px;">工作 {{ row.workCity || '-' }}</el-tag>
+            <el-tag size="small" style="margin-right: 4px;">房产 {{ row.housingLocation || '-' }}</el-tag>
             <el-tag size="small" :type="row.isPublicSector ? 'success' : 'info'">
               {{ row.isPublicSector ? '体制内' : '体制外' }}
             </el-tag>
           </template>
+        </el-table-column>
+
+        <el-table-column prop="viewCount" label="浏览量" width="90" align="center">
+          <template #default="{ row }">{{ row.viewCount || 0 }}</template>
         </el-table-column>
 
         <el-table-column prop="source" label="数据来源" width="95" align="center">
@@ -209,17 +209,17 @@
         <el-form-item label="体重(kg)">
           <el-input-number v-model="editForm.weight" :min="0" :max="200" />
         </el-form-item>
-        <el-form-item label="房产所在地">
-          <el-radio-group v-model="editForm.housingLocation">
-            <el-radio label="本地">本地</el-radio>
-            <el-radio label="外地">外地</el-radio>
-          </el-radio-group>
+        <el-form-item label="工作城市">
+          <el-input v-model="editForm.workCity" placeholder="如 武汉" />
+        </el-form-item>
+        <el-form-item label="房产城市">
+          <el-input v-model="editForm.housingLocation" placeholder="如 黄冈" />
         </el-form-item>
         <el-form-item label="工作职业">
           <el-input v-model="editForm.occupation" />
         </el-form-item>
-        <el-form-item label="月收入">
-          <el-input v-model="editForm.income" />
+        <el-form-item label="年收入(万元)">
+          <el-input-number v-model="editForm.income" :min="0" :max="100000" :step="0.1" :precision="1" style="width: 100%" />
         </el-form-item>
         <el-form-item label="体制内单位">
           <el-switch v-model="editForm.isPublicSector" />
@@ -270,10 +270,11 @@
         <el-descriptions-item label="微信号">{{ detailData.socialAccount || '未填写' }}</el-descriptions-item>
         <el-descriptions-item label="性别/年龄">{{ detailData.gender }} / {{ detailData.age }}岁</el-descriptions-item>
         <el-descriptions-item label="身高/体重">{{ detailData.height || '-' }}cm / {{ detailData.weight || '-' }}kg</el-descriptions-item>
-        <el-descriptions-item label="房产情况">{{ detailData.housingLocation }}</el-descriptions-item>
+        <el-descriptions-item label="工作城市">{{ detailData.workCity || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="房产城市">{{ detailData.housingLocation || '-' }}</el-descriptions-item>
         <el-descriptions-item label="单位性质">{{ detailData.isPublicSector ? '体制内' : '体制外' }}</el-descriptions-item>
         <el-descriptions-item label="工作职业" :span="2">{{ detailData.occupation || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="月收入" :span="2">{{ detailData.income || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="年收入" :span="2">{{ detailData.income != null ? `${detailData.income}万` : '-' }}</el-descriptions-item>
         <el-descriptions-item label="择偶标准/备注" :span="2">{{ detailData.remark || '无' }}</el-descriptions-item>
         <el-descriptions-item label="创建时间" :span="2">{{ detailData.createdAt }}</el-descriptions-item>
       </el-descriptions>
@@ -312,7 +313,6 @@ const query = reactive({
   pageSize: 10,
   keyword: '',
   gender: '',
-  housingLocation: '',
   isPublicSector: '',
   source: ''
 })
@@ -357,7 +357,6 @@ const handleSearch = () => {
 const handleReset = () => {
   query.keyword = ''
   query.gender = ''
-  query.housingLocation = ''
   query.isPublicSector = ''
   query.source = ''
   handleSearch()

@@ -36,26 +36,31 @@
             :class="{ 'is-wished': isWished }"
             @click="handleToggleWish"
           >
-            {{ isWished ? '❤️意愿' : '🤍 加入意愿' }}
+            <van-icon :name="isWished ? 'like' : 'like-o'" />
+            <span>{{ isWished ? '已心动' : '加入心动' }}</span>
           </button>
-          <div class="detail-close" @click="handleClose">✕</div>
+          <div class="detail-close" @click="handleClose">
+            <van-icon name="cross" size="18" />
+          </div>
         </div>
       </div>
 
       <!-- 弹窗可滚动主体区 -->
       <div class="detail-scroll">
-        <!-- 个人照片轮播相册 -->
-        <div v-if="imagesList.length > 0" class="detail-section">
-          <span class="section-sub-title">个人照片 ({{ imagesList.length }}张)</span>
-          <div class="photos-scroll">
-            <img
-              v-for="(img, idx) in imagesList"
-              :key="idx"
-              :src="formatImageUrl(img)"
-              class="photo-thumb-lg"
-              @click="onPreviewPhoto(idx)"
-            />
-          </div>
+        <!-- 顶部照片轮播：点击任意图片进入大图预览 -->
+        <div v-if="imagesList.length > 0" class="detail-hero">
+          <van-swipe
+            class="hero-swipe"
+            :loop="imagesList.length > 1"
+            :show-indicators="imagesList.length > 1"
+            :duration="700"
+            indicator-color="#ffffff"
+          >
+            <van-swipe-item v-for="(img, idx) in imagesList" :key="idx" @click="onPreviewPhoto(idx)">
+              <img :src="formatImageUrl(img)" class="hero-img" alt="" />
+            </van-swipe-item>
+          </van-swipe>
+          <span v-if="imagesList.length > 1" class="hero-count">{{ imagesList.length }} 张</span>
         </div>
 
         <!-- 详细信息网格 -->
@@ -66,9 +71,13 @@
               <span class="field-label">年龄</span>
               <span class="field-value">{{ notice.age }}岁</span>
             </div>
+            <div v-if="notice.workCity" class="detail-field">
+              <span class="field-label">工作城市</span>
+              <span class="field-value">{{ notice.workCity }}</span>
+            </div>
             <div v-if="notice.housingLocation" class="detail-field">
-              <span class="field-label">住房</span>
-              <span class="field-value">{{ notice.housingLocation }}房</span>
+              <span class="field-label">房产城市</span>
+              <span class="field-value">{{ notice.housingLocation }}</span>
             </div>
             <div v-if="notice.height" class="detail-field">
               <span class="field-label">身高</span>
@@ -86,9 +95,9 @@
               <span class="field-label">学历</span>
               <span class="field-value font-highlight">{{ notice.education }}</span>
             </div>
-            <div v-if="notice.income || notice.income_level" class="detail-field">
+            <div v-if="incomeText" class="detail-field">
               <span class="field-label">年收入</span>
-              <span class="field-value font-highlight">{{ notice.income || notice.income_level }}</span>
+              <span class="field-value font-highlight">{{ incomeText }}</span>
             </div>
             <div v-if="notice.isPublicSector || notice.is_system_staff" class="detail-field">
               <span class="field-label">体制内</span>
@@ -134,7 +143,7 @@
             <!-- 微信号（已解锁或本人且存在时展示） -->
             <div v-if="isUnlocked && displaySocial" class="contact-line">
               <div class="line-left">
-                <span class="line-label">微信 / 社交账号</span>
+                <span class="line-label">微信号</span>
                 <span class="line-val social-highlight">{{ displaySocial }}</span>
               </div>
               <div class="line-actions">
@@ -147,12 +156,12 @@
         <!-- UGC 维权操作区：举报与屏蔽拉黑（小程序同款审核规范，仅对他人的启事展示） -->
         <div v-if="!isMine" class="detail-ugc-actions">
           <div class="ugc-btn" @click="openReport">
-            <span class="ugc-icon">🚨</span>
+            <van-icon class="ugc-icon" name="warning-o" />
             <span class="ugc-text">举报违规</span>
           </div>
           <span class="ugc-split">|</span>
           <div class="ugc-btn" @click="handleBlock">
-            <span class="ugc-icon">🚫</span>
+            <van-icon class="ugc-icon" name="close" />
             <span class="ugc-text">屏蔽此人</span>
           </div>
         </div>
@@ -201,9 +210,10 @@ import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { showImagePreview, showConfirmDialog, showToast, showSuccessToast } from 'vant'
 import { useUserStore } from '@/stores/user'
-import { viewPhone, reportNotice } from '@/api/notice'
+import { viewPhone, reportNotice, recordNoticeView } from '@/api/notice'
 import { blockUser, toggleWish } from '@/api/user'
 import { formatImageUrl } from '@/utils/image'
+import { formatIncome } from '@/utils/income'
 
 const props = defineProps({
   show: {
@@ -251,9 +261,26 @@ watch(
     visible.value = val
     if (val) {
       localContact.value = null
+      reportView()
     }
   }
 )
+
+// 打开详情即记一次公开浏览（自己的启事不计）
+const reportView = async () => {
+  const id = props.notice?.id || props.notice?._id
+  if (!id || props.isMine) return
+  try {
+    const res = await recordNoticeView(id)
+    if (res && typeof res.viewCount === 'number') {
+      props.notice.viewCount = res.viewCount
+    }
+  } catch (e) {
+    // 浏览量上报失败不影响详情展示
+  }
+}
+
+const incomeText = computed(() => formatIncome(props.notice?.income))
 
 const imagesList = computed(() => {
   if (!props.notice) return []
@@ -427,7 +454,7 @@ const handleToggleWish = async () => {
   try {
     const res = await toggleWish(noticeId)
     const newStatus = res?.isWished ?? !props.isWished
-    showSuccessToast(newStatus ? '已加入心动意愿' : '已移出意愿')
+    showSuccessToast(newStatus ? '已加入心动' : '已移出心动')
     emit('wish-change', { noticeId, isWished: newStatus })
   } catch (err) {}
 }
@@ -463,12 +490,13 @@ const handleClose = () => {
 }
 
 .btn-wish-icon {
-  border: 1px solid #fed7aa;
-  background: #fff7ed;
-  color: #ea580c;
-  padding: 4px 10px;
+  border: 1px solid #e8ded2;
+  background: #ffffff;
+  color: var(--text-regular);
+  min-height: 32px;
+  padding: 6px 12px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   display: flex;
@@ -477,9 +505,9 @@ const handleClose = () => {
 }
 
 .btn-wish-icon.is-wished {
-  background: #fef2f2;
-  border-color: #fecaca;
-  color: #e11d48;
+  background: var(--primary-soft);
+  border-color: #f2c4bc;
+  color: var(--primary-text);
 }
 
 .detail-title-row {
@@ -491,24 +519,24 @@ const handleClose = () => {
 .detail-name {
   font-size: 19px;
   font-weight: 800;
-  color: #1e293b;
+  color: var(--text-main);
 }
 
 .detail-gender-tag {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   padding: 2px 7px;
   border-radius: 8px;
 }
 
 .detail-gender-tag.male {
-  background: #ebf5fb;
-  color: #2980b9;
+  background: #e6f0f6;
+  color: var(--male-color);
 }
 
 .detail-gender-tag.female {
-  background: #fdf2e9;
-  color: #d35400;
+  background: #f8ede8;
+  color: var(--female-color);
 }
 
 .detail-role-wrap {
@@ -518,9 +546,9 @@ const handleClose = () => {
 }
 
 .detail-role {
-  font-size: 10px;
-  color: #8c9ba5;
-  background: #f4f6f8;
+  font-size: 12px;
+  color: var(--text-secondary);
+  background: #f5f2ee;
   padding: 2px 6px;
   border-radius: 4px;
 }
@@ -530,29 +558,28 @@ const handleClose = () => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1.5px solid #e11d48;
+  border: 1.5px solid var(--primary-color);
   border-radius: 3px;
-  padding: 1px 4px;
+  padding: 1px 5px;
   transform: rotate(-6deg);
-  background: rgba(254, 242, 242, 0.7);
-  box-shadow: 0 1px 3px rgba(225, 29, 72, 0.12);
+  background: var(--primary-soft);
 }
 
 .detail-stamp-inner {
-  font-size: 9px;
-  font-weight: 800;
-  color: #e11d48;
-  letter-spacing: 1px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary-text);
+  letter-spacing: 0.5px;
   line-height: 1.1;
-  text-shadow: 0.2px 0.2px 0px rgba(225, 29, 72, 0.25);
 }
 
 .detail-close {
-  font-size: 19px;
-  color: #94a3b8;
-  padding: 3px 6px;
+  color: var(--text-secondary);
+  padding: 6px;
   line-height: 1;
   cursor: pointer;
+  display: flex;
+  align-items: center;
 }
 
 /* 滚动区 */
@@ -568,67 +595,89 @@ const handleClose = () => {
 }
 
 .section-sub-title {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
-  color: #64748b;
-  margin-bottom: 7px;
+  color: var(--text-regular);
+  margin-bottom: 8px;
   display: block;
 }
 
-/* 照片横向滚动条 */
-.photos-scroll {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 4px;
-  white-space: nowrap;
-}
-
-.photo-thumb-lg {
-  width: 90px;
-  height: 90px;
-  border-radius: 7px;
-  object-fit: cover;
-  flex-shrink: 0;
+/* 顶部照片轮播 */
+.detail-hero {
+  position: relative;
+  margin: -12px -18px 14px;
   background: #f1f5f9;
-  cursor: pointer;
 }
 
-/* 小程序同款两列详情网格 */
+.hero-swipe {
+  width: 100%;
+}
+
+/* 照片轮播切换缓动：Vant 默认用线性/浏览器默认过渡，这里覆盖为「缓入缓出」曲线，
+   切换时先缓慢加速、再缓慢减速，视觉更自然（仅作用于松手后的切换动画，拖拽跟手阶段不受影响） */
+.hero-swipe :deep(.van-swipe__track) {
+  transition-timing-function: cubic-bezier(0.65, 0, 0.35, 1) !important;
+}
+
+.hero-img {
+  display: block;
+  width: 100%;
+  height: 240px;
+  object-fit: cover;
+  cursor: zoom-in;
+}
+
+.hero-count {
+  position: absolute;
+  right: 12px;
+  bottom: 20px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.55);
+  color: #ffffff;
+  font-size: 12px;
+  line-height: 1.6;
+  pointer-events: none;
+}
+
+/* 两列详情网格：固定两列、行高一致，避免字段数变化时高低不齐 */
 .detail-grid {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
 
 .detail-field {
-  width: calc(50% - 3px);
-  background: #f8fafc;
+  background: #f7f4f0;
   padding: 8px 10px;
   border-radius: 6px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  justify-content: center;
+  min-height: 52px;
+  min-width: 0;
 }
 
 .field-label {
-  font-size: 11px;
-  color: #94a3b8;
-  margin-bottom: 2px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 3px;
 }
 
 .field-value {
-  font-size: 13.5px;
-  color: #1e293b;
+  font-size: 14px;
+  color: var(--text-main);
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .font-highlight {
-  color: #e67e22;
+  color: var(--warning-color);
 }
 
 .text-red {
-  color: #e11d48;
+  color: var(--primary-text);
 }
 
 /* 备注盒子（小程序同款浅粉微橘色背景） */
@@ -640,9 +689,9 @@ const handleClose = () => {
 }
 
 .remark-content {
-  font-size: 13px;
-  color: #475569;
-  line-height: 1.6;
+  font-size: 14px;
+  color: var(--text-regular);
+  line-height: 1.65;
   word-break: break-all;
   margin: 0;
 }
@@ -674,8 +723,8 @@ const handleClose = () => {
 }
 
 .line-label {
-  font-size: 11px;
-  color: #94a3b8;
+  font-size: 12px;
+  color: var(--text-secondary);
 }
 
 .line-val {
@@ -685,7 +734,7 @@ const handleClose = () => {
 }
 
 .phone-highlight {
-  color: #e11d48;
+  color: var(--primary-text);
 }
 
 .social-highlight {
@@ -698,8 +747,8 @@ const handleClose = () => {
 }
 
 .mini-btn {
-  font-size: 11.5px;
-  color: #475569;
+  font-size: 12px;
+  color: var(--text-regular);
   background: #ffffff;
   border: 1px solid #cbd5e1;
   padding: 4px 11px;
@@ -779,17 +828,17 @@ const handleClose = () => {
 }
 
 .picker-label {
-  color: #94a3b8;
+  color: var(--text-secondary);
 }
 
 .picker-val {
   flex: 1;
-  color: #1e293b;
+  color: var(--text-main);
   font-weight: 500;
 }
 
 .picker-arrow {
-  color: #94a3b8;
-  font-size: 11px;
+  color: var(--text-secondary);
+  font-size: 12px;
 }
 </style>

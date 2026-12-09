@@ -3,6 +3,7 @@ import { getUserProfile } from '@/api/user'
 
 export const useUserStore = defineStore('user', {
   state: () => ({
+    token: localStorage.getItem('hg_user_token') || '',
     userId: localStorage.getItem('hg_user_id') || '',
     userInfo: JSON.parse(localStorage.getItem('hg_user_info') || 'null'),
     quota: {
@@ -18,7 +19,7 @@ export const useUserStore = defineStore('user', {
     showVerifyModal: false
   }),
   getters: {
-    isLoggedIn: (state) => !!state.userId,
+    isLoggedIn: (state) => !!state.token,
     isMember: (state) => state.quota.membershipType === 'member' || state.quota.membershipType === 'vip',
     isVerified: (state) => !!state.userInfo?.isVerified,
     membershipLabel: (state) => {
@@ -29,15 +30,18 @@ export const useUserStore = defineStore('user', {
 
   },
   actions: {
-    setAuth(user) {
-      if (!user) return
+    setAuth(user, token) {
+      if (!user || !token) return
+      this.token = token
       this.userId = String(user.id || user.user_id)
       this.userInfo = user
+      localStorage.setItem('hg_user_token', token)
       localStorage.setItem('hg_user_id', this.userId)
       localStorage.setItem('hg_user_info', JSON.stringify(user))
       this.fetchProfile()
     },
     logout() {
+      this.token = ''
       this.userId = ''
       this.userInfo = null
       this.quota = {
@@ -49,6 +53,7 @@ export const useUserStore = defineStore('user', {
         todayRemaining: 0,
         isVip: false
       }
+      localStorage.removeItem('hg_user_token')
       localStorage.removeItem('hg_user_id')
       localStorage.removeItem('hg_user_info')
     },

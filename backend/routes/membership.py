@@ -11,10 +11,30 @@ from flask import Blueprint, request, jsonify, current_app
 from models import db, User, MembershipOrder
 from config import Config
 from utils.wechat_pay import wechat_pay
+from utils.money import yuan_to_cents
+from utils.request_user import get_request_user
+from utils.user_auth import extract_token, legacy_header_enabled
 
 logger = logging.getLogger(__name__)
 
 membership_bp = Blueprint('membership', __name__)
+
+
+def _resolve_user(data=None):
+    """优先用登录 Token；兼容期内仍接受旧客户端传的 userId。"""
+    user = get_request_user()
+    if user:
+        return user
+    # 带了 Token 但校验不通过：视为未登录，不退回旧的 userId 传参
+    if extract_token():
+        return None
+    if not legacy_header_enabled():
+        return None
+    raw = (data or {}).get('userId')
+    try:
+        return db.session.get(User, int(raw))
+    except (TypeError, ValueError):
+        return None
 
 
 def generate_order_no():
@@ -22,6 +42,18 @@ def generate_order_no():
     timestamp = datetime.now().strftime('%Y%m%d%H%M%S')
     random_str = ''.join(random.choices(string.digits, k=6))
     return f"ORD{timestamp}{random_str}"
+
+
+def build_mock_payment_params(order):
+    """未配置微信支付时返回的小程序模拟支付参数。"""
+    timestamp = str(int(time.time()))
+    return {
+        'timeStamp': timestamp,
+        'nonceStr': uuid.uuid4().hex[:32],
+        'package': f"prepay_id=mock_prepay_{order.id}_{timestamp}",
+        'signType': 'RSA',
+        'paySign': 'mock_pay_sign'
+    }
 
 
 def grant_membership_to_user(user, member_type):
@@ -44,22 +76,15 @@ def purchase():
     """
     data = request.get_json() or {}
     member_type = data.get('type', '').strip()
-    user_id = data.get('userId') or request.headers.get('X-User-Id')
     code = data.get('code', '').strip()          # 小程序 wx.login 传入的临时 code
     openid = data.get('openid', '').strip()      # 可选：前端直接传入已缓存的 openid
 
     if member_type not in Config.MEMBERSHIP_PRICES:
         return jsonify(code=400, msg='无效的会员类型'), 400
-    if not user_id:
-        return jsonify(code=401, msg='请先登录'), 401
 
-    try:
-        user = User.query.get(int(user_id))
-    except (ValueError, TypeError):
-        return jsonify(code=400, msg='无效的用户ID'), 400
-
+    user = _resolve_user(data)
     if not user:
-        return jsonify(code=401, msg='用户不存在'), 401
+        return jsonify(code=401, msg='请先登录'), 401
 
     # 优先使用用户已绑定的 openid，次选前端传参，再次选通过 code 换取
     target_openid = user.openid or openid
@@ -80,7 +105,7 @@ def purchase():
         order_no=order_no,
         user_id=user.id,
         type=member_type,
-        amount=amount,
+        amount=yuan_to_cents(amount),
         status='pending',
         created_at=datetime.utcnow()
     )
@@ -95,8 +120,8 @@ def purchase():
 
     if use_real_pay:
         try:
-            # 微信支付金额单位为「分」，且必须为整数，故四舍五入避免 0.01*100 浮点误差
-            total_cents = int(round(amount * 100))
+            # 微信支付金额单位为「分」，且必须为整数
+            total_cents = yuan_to_cents(amount)
             res_order = wechat_pay.jsapi_order(
                 out_trade_no=order.order_no,
                 total_amount_cents=total_cents,
@@ -113,14 +138,7 @@ def purchase():
             logger.error(f"微信支付统一下单异常: {e}")
             if Config.WX_PAY_MOCK_ENABLED:
                 logger.info("微信统一下单失败，降级为 Mock 支付")
-                timestamp = str(int(time.time()))
-                payment_params = {
-                    'timeStamp': timestamp,
-                    'nonceStr': uuid.uuid4().hex[:32],
-                    'package': f"prepay_id=mock_prepay_{order.id}_{timestamp}",
-                    'signType': 'RSA',
-                    'paySign': 'mock_pay_sign'
-                }
+                payment_params = build_mock_payment_params(order)
                 is_mock = True
             else:
                 return jsonify(code=500, msg=f"微信支付下单失败: {str(e)}"), 500
@@ -131,14 +149,7 @@ def purchase():
                 return jsonify(code=400, msg="缺少用户微信 openid，请先通过微信登录授权"), 400
 
         # Mock 模式兜底
-        timestamp = str(int(time.time()))
-        payment_params = {
-            'timeStamp': timestamp,
-            'nonceStr': uuid.uuid4().hex[:32],
-            'package': f"prepay_id=mock_prepay_{order.id}_{timestamp}",
-            'signType': 'RSA',
-            'paySign': 'mock_pay_sign'
-        }
+        payment_params = build_mock_payment_params(order)
         is_mock = True
 
     return jsonify(code=0, msg='订单创建成功', data={
@@ -188,19 +199,14 @@ def h5_purchase():
     data = request.get_json() or {}
     member_type = data.get('type', '').strip()
     phone = (data.get('phone') or '').strip()
-    user_id = data.get('userId') or request.headers.get('X-User-Id')
     redirect_url = (data.get('redirectUrl') or '').strip()
 
     if member_type not in Config.MEMBERSHIP_PRICES:
         return jsonify(code=400, msg='无效的会员类型'), 400
 
-    user = None
-    if user_id:
-        try:
-            user = User.query.get(int(user_id))
-        except (ValueError, TypeError):
-            pass
-    elif phone:
+    user = _resolve_user(data)
+    # 兼容期过渡：旧版收银台尚未携带 Token 时，仍允许按手机号确认身份
+    if not user and not extract_token() and phone and legacy_header_enabled():
         user = User.query.filter_by(phone=phone).first()
 
     if not user:
@@ -211,7 +217,7 @@ def h5_purchase():
         order_no=generate_order_no(),
         user_id=user.id,
         type=member_type,
-        amount=int(round(amount * 100)),
+        amount=yuan_to_cents(amount),
         status='pending'
     )
     db.session.add(order)
@@ -229,7 +235,7 @@ def h5_purchase():
 
     if use_real_pay:
         try:
-            total_cents = int(round(amount * 100))
+            total_cents = yuan_to_cents(amount)
             h5_res = wechat_pay.h5_order(
                 out_trade_no=order.order_no,
                 total_amount_cents=total_cents,
@@ -285,7 +291,6 @@ def query_order_status():
     """查询订单状态（供前端轮询或支付结果确认）"""
     order_id = request.args.get('orderId')
     order_no = request.args.get('orderNo')
-    user_id = request.args.get('userId') or request.headers.get('X-User-Id')
 
     query = MembershipOrder.query
     if order_id:
@@ -299,8 +304,10 @@ def query_order_status():
     if not order:
         return jsonify(code=404, msg='订单不存在'), 404
 
-    # 校验所有权
-    if user_id and str(order.user_id) != str(user_id):
+    # 校验所有权：登录用户只能查看自己的订单；
+    # 未登录时按订单号查询（订单号本身就是支付回跳凭证，供收银台轮询使用）
+    user = _resolve_user()
+    if user and order.user_id != user.id:
         return jsonify(code=403, msg='无权查看该订单'), 403
 
     # 若本地仍是 pending 且配置了微信商户，主动向微信查单同步，避免回调丢失
@@ -428,8 +435,8 @@ def wx_pay_notify():
         if order.status == 'paid':
             return jsonify(code="SUCCESS", message="成功")
 
-        # 校验金额 (数据库金额为元，微信为分)
-        expected_cents = int(order.amount * 100)
+        # 校验金额 (数据库统一存分，微信回调也为分)
+        expected_cents = order.amount
         if total_fee != expected_cents:
             logger.error(f"订单金额不一致: 期望 {expected_cents}分, 微信通知 {total_fee}分")
             return jsonify(code="FAIL", message="订单金额不一致"), 400

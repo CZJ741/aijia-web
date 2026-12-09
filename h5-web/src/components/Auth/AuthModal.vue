@@ -11,6 +11,7 @@
       <div class="auth-tabs">
         <div class="tab-list">
           <div
+            v-if="mode !== 'reset'"
             class="tab-item"
             :class="{ active: mode === 'login' }"
             @click="switchMode('login')"
@@ -18,14 +19,16 @@
             登录
           </div>
           <div
+            v-if="mode !== 'reset'"
             class="tab-item"
             :class="{ active: mode === 'register' }"
             @click="switchMode('register')"
           >
             注册
           </div>
+          <span v-else class="tab-item active">找回密码</span>
         </div>
-        <div class="auth-close" @click="handleClose">✕</div>
+        <div class="auth-close" @click="handleClose"><van-icon name="cross" size="18" /></div>
       </div>
 
       <!-- 表单区域 -->
@@ -41,8 +44,8 @@
           />
         </div>
 
-        <!-- 注册模式：短信验证码 -->
-        <div v-if="mode === 'register'" class="field-wrap">
+        <!-- 注册用短信验证码；登录用密码 -->
+        <div v-if="mode === 'register' || mode === 'reset'" class="field-wrap">
           <input
             v-model="smsCode"
             type="tel"
@@ -60,15 +63,42 @@
             {{ countingDown ? `${count}s` : '获取验证码' }}
           </button>
         </div>
+        <div v-else class="field-wrap">
+          <input
+            v-model="password"
+            type="password"
+            maxlength="32"
+            class="auth-input"
+            placeholder="输入密码"
+            autocomplete="current-password"
+          />
+        </div>
+
+        <!-- 找回密码：设置新密码 -->
+        <div v-if="mode === 'reset'" class="field-wrap">
+          <input
+            v-model="newPassword"
+            type="password"
+            maxlength="32"
+            class="auth-input"
+            placeholder="设置新密码（5～32 位）"
+            autocomplete="new-password"
+          />
+        </div>
 
         <button
           type="submit"
           class="submit-btn"
           :disabled="loading"
         >
-          {{ loading ? '处理中...' : mode === 'login' ? '登录' : '注册' }}
+          {{ loading ? '处理中...' : submitText }}
         </button>
       </van-form>
+
+      <div class="extra-links">
+        <span v-if="mode === 'login'" class="link" @click="switchMode('reset')">忘记密码</span>
+        <span v-else-if="mode === 'reset'" class="link" @click="switchMode('login')">返回登录</span>
+      </div>
 
       <div class="privacy-agreement">
         <span class="link" @click.stop="openPrivacy">《用户隐私保护协议》</span>
@@ -82,7 +112,7 @@ import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { showToast, showSuccessToast } from 'vant'
 import { useUserStore } from '@/stores/user'
-import { sendSms, verifyRegister, loginByPhone } from '@/api/auth'
+import { sendSms, verifyRegister, passwordLogin, resetPassword } from '@/api/auth'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -96,7 +126,9 @@ const visible = computed({
 
 const phone = ref('')
 const smsCode = ref('')
-const mode = ref('login') // 'login' | 'register'
+const password = ref('')
+const newPassword = ref('')
+const mode = ref('login') // 'login' | 'register' | 'reset'
 const loading = ref(false)
 const countingDown = ref(false)
 const count = ref(60)
@@ -104,10 +136,20 @@ let timer = null
 
 const isValidPhone = computed(() => /^1[3-9]\d{9}$/.test(phone.value))
 
+const submitText = computed(() => {
+  if (mode.value === 'register') return '注册'
+  if (mode.value === 'reset') return '重置密码'
+  return '登录'
+})
+
+const smsScene = computed(() => (mode.value === 'reset' ? 'reset_password' : mode.value))
+
 watch(visible, (val) => {
   if (!val) {
     phone.value = ''
     smsCode.value = ''
+    password.value = ''
+    newPassword.value = ''
     mode.value = 'login'
     loading.value = false
     clearInterval(timer)
@@ -119,6 +161,10 @@ const switchMode = (target) => {
   if (mode.value === target) return
   mode.value = target
   smsCode.value = ''
+  password.value = ''
+  newPassword.value = ''
+  clearInterval(timer)
+  countingDown.value = false
 }
 
 const handleSendSms = async () => {
@@ -127,11 +173,16 @@ const handleSendSms = async () => {
     return
   }
   try {
-    await sendSms(phone.value)
+    await sendSms(phone.value, smsScene.value)
     showToast('验证码已发送，请查收短信')
     startCountdown()
   } catch (err) {
-    // 错误提示由 request 拦截器统一处理
+    // 登录场景下手机号尚未注册：引导到注册
+    const msg = (err && err.response && err.response.data && err.response.data.msg) || (err && err.message) || ''
+    if (mode.value === 'login' && msg.includes('还未注册')) {
+      switchMode('register')
+    }
+    // 其余错误提示由 request 拦截器统一处理
   }
 }
 
@@ -152,37 +203,60 @@ const onSubmit = async () => {
     showToast('请输入有效的手机号')
     return
   }
+  const trimmedPhone = String(phone.value || '').trim()
+  const trimmedCode = String(smsCode.value || '').trim()
+  const trimmedPassword = String(password.value || '')
+  const trimmedNewPassword = String(newPassword.value || '')
+
+  if (mode.value === 'register' && !trimmedCode) {
+    showToast('请输入短信验证码')
+    return
+  }
+  if (mode.value === 'login' && !trimmedPassword) {
+    showToast('请输入密码')
+    return
+  }
+  if (mode.value === 'reset') {
+    if (!trimmedCode) {
+      showToast('请输入短信验证码')
+      return
+    }
+    if (trimmedNewPassword.length < 5 || trimmedNewPassword.length > 32) {
+      showToast('密码长度需为 5～32 位')
+      return
+    }
+  }
 
   loading.value = true
   try {
+    if (mode.value === 'reset') {
+      await resetPassword(trimmedPhone, trimmedCode, trimmedNewPassword)
+      showSuccessToast('密码已重置，请用新密码登录')
+      switchMode('login')
+      return
+    }
+
+    let res
     if (mode.value === 'register') {
-      const trimmedCode = String(smsCode.value || '').trim()
-      const trimmedPhone = String(phone.value || '').trim()
-      if (!trimmedCode) {
-        showToast('请输入短信验证码')
-        return
-      }
-      // 验证码注册/登录
-      const res = await verifyRegister(trimmedPhone, trimmedCode)
-      if (res && res.user) {
-        userStore.setAuth(res.user)
-        showSuccessToast('登录成功')
-        userStore.closeAuthModal()
-      }
+      res = await verifyRegister(trimmedPhone, trimmedCode)
     } else {
-      // 手机号快捷免密登录
-      const res = await loginByPhone(String(phone.value || '').trim())
-      if (res && res.isNewUser) {
-        mode.value = 'register'
-        showToast('该手机号尚未注册，请通过短信验证码完成')
-      } else if (res && res.user) {
-        userStore.setAuth(res.user)
+      res = await passwordLogin(trimmedPhone, trimmedPassword)
+    }
+    if (res && res.user && res.token) {
+      userStore.setAuth(res.user, res.token)
+      if (mode.value === 'register') {
+        showSuccessToast('注册成功，默认密码 11111')
+      } else {
         showSuccessToast('登录成功')
-        userStore.closeAuthModal()
       }
+      userStore.closeAuthModal()
     }
   } catch (err) {
-    console.error('Login failed:', err)
+    // 登录时提示未注册：切换至注册
+    const msg = (err && err.response && err.response.data && err.response.data.msg) || (err && err.message) || ''
+    if (mode.value === 'login' && msg.includes('还未注册')) {
+      switchMode('register')
+    }
   } finally {
     loading.value = false
   }
@@ -221,7 +295,7 @@ const openPrivacy = () => {
 .tab-item {
   position: relative;
   font-size: 17px;
-  color: #9ca3af;
+  color: var(--text-secondary);
   font-weight: 500;
   padding-bottom: 7px;
   line-height: 1.2;
@@ -229,7 +303,7 @@ const openPrivacy = () => {
 }
 
 .tab-item.active {
-  color: #1f2937;
+  color: var(--text-main);
   font-weight: 700;
 }
 
@@ -268,13 +342,13 @@ const openPrivacy = () => {
   background: #f2f2f2;
   border: none;
   border-radius: 6px;
-  font-size: 14px;
-  color: #1f2937;
+  font-size: 15px;
+  color: var(--text-main);
   outline: none;
 }
 
 .auth-input::placeholder {
-  color: #9ca3af;
+  color: var(--text-secondary);
 }
 
 .auth-input:focus {
@@ -294,9 +368,9 @@ const openPrivacy = () => {
   height: 30px;
   padding: 0 10px;
   font-size: 12px;
-  color: #e74c3c;
+  color: var(--primary-text);
   background: #ffffff;
-  border: 1px solid #f3c1bb;
+  border: 1px solid #efc8c1;
   border-radius: 15px;
   cursor: pointer;
 }
@@ -330,16 +404,28 @@ const openPrivacy = () => {
   opacity: 0.7;
 }
 
+.extra-links {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 9px;
+  font-size: 12.5px;
+}
+
+.extra-links .link {
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
 .privacy-agreement {
   margin-top: 11px;
-  font-size: 10.5px;
-  color: #b0b4bb;
+  font-size: 12px;
+  color: var(--text-secondary);
   text-align: center;
   line-height: 1.5;
 }
 
 .privacy-agreement .link {
-  color: #e74c3c;
+  color: var(--primary-text);
   cursor: pointer;
 }
 </style>

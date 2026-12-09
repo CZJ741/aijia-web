@@ -9,6 +9,7 @@ const BASE_URL = 'http://127.0.0.1:5000/api';  // 生产环境服务器地址
 function request(path, options = {}) {
   const { method = 'GET', data = {}, header = {} } = options;
   const userId = wx.getStorageSync('userId') || '';
+  const token = wx.getStorageSync('token') || '';
 
   return new Promise((resolve, reject) => {
     wx.request({
@@ -19,6 +20,7 @@ function request(path, options = {}) {
       header: {
         'Content-Type': 'application/json',
         'X-User-Id': userId,
+        'Authorization': token ? `Bearer ${token}` : '',
         ...header
       },
       success(res) {
@@ -57,10 +59,17 @@ function post(path, data = {}) {
 }
 
 /**
- * 预留手机号登录（带微信 code 用于自动绑定 openid）
+ * 手机号 + 短信验证码登录
  */
-function login(phone, code = '') {
-  return post('/auth/login', { phone, code });
+function smsLogin(phone, code, wxCode = '') {
+  return post('/auth/sms-login', { phone, code, wxCode });
+}
+
+/**
+ * 退出登录（服务端吊销 Token）
+ */
+function logout() {
+  return post('/auth/logout');
 }
 
 /**
@@ -141,8 +150,7 @@ function purchaseMembership(type, extra = {}) {
  * 微信静默登录获取 openid
  */
 function wxLogin(code) {
-  const userId = wx.getStorageSync('userId') || '';
-  return post('/auth/wx-login', { code, userId });
+  return post('/auth/wx-login', { code });
 }
 
 /**
@@ -215,13 +223,15 @@ function extractAndImport(text) {
  */
 function uploadImage(filePath) {
   const userId = wx.getStorageSync('userId') || '';
+  const token = wx.getStorageSync('token') || '';
   return new Promise((resolve, reject) => {
     wx.uploadFile({
       url: `${BASE_URL}/notice/upload`,
       filePath,
       name: 'file',
       header: {
-        'X-User-Id': userId
+        'X-User-Id': userId,
+        'Authorization': token ? `Bearer ${token}` : ''
       },
       success(res) {
         if (res.statusCode >= 200 && res.statusCode < 300) {
@@ -293,7 +303,8 @@ module.exports = {
   request,
   get,
   post,
-  login,
+  smsLogin,
+  logout,
   sendSms,
   verifyRegister,
   publishNotice,

@@ -5,20 +5,22 @@
       <div class="user-profile-row" @click="handleProfileClick">
         <div class="avatar-wrap">
           <div class="avatar-circle">{{ avatarInitial }}</div>
-          <div v-if="currentTierType === 'vip'" class="avatar-crown">👑</div>
+          <div v-if="currentTierType === 'vip'" class="avatar-crown">
+            <van-icon name="gem" size="12" />
+          </div>
         </div>
 
         <div class="user-info-text">
           <div class="user-name-row">
             <span class="user-display-name">{{ displayName }}</span>
-            <span v-if="userStore.isLoggedIn" class="name-edit-icon">✎</span>
+            <van-icon v-if="userStore.isLoggedIn" class="name-edit-icon" name="edit" />
           </div>
           <div class="phone-sub-line">{{ displayPhone }}</div>
         </div>
 
         <div v-if="userStore.isLoggedIn" class="role-capsule-badge" :class="currentTierType">
-          <span v-if="currentTierType === 'vip'" class="badge-icon">★</span>
-          <span v-else-if="currentTierType === 'member'" class="badge-icon">✦</span>
+          <van-icon v-if="currentTierType === 'vip'" class="badge-icon" name="gem" />
+          <van-icon v-else-if="currentTierType === 'member'" class="badge-icon" name="medal" />
           {{ membershipBadgeText }}
         </div>
         <div v-else class="login-action-btn">点击登录</div>
@@ -46,7 +48,7 @@
     <!-- 1.5 实名认证卡片（登录后展示） -->
     <div v-if="userStore.isLoggedIn" class="verify-section app-card" @click="handleOpenVerify">
       <div class="verify-left">
-        <span class="verify-icon">🛡️</span>
+        <span class="verify-icon"><van-icon name="shield-o" size="20" /></span>
         <div class="verify-texts">
           <div class="verify-title-row">
             <span class="verify-title">实名认证</span>
@@ -64,13 +66,13 @@
       <div class="verify-right">
         <template v-if="!userStore.userInfo?.isVerified">
           <span class="verify-action-text">去认证</span>
-          <span class="arrow-right">›</span>
+          <van-icon name="arrow" class="arrow-icon" />
         </template>
         <span v-else class="verify-done-text">已认证</span>
       </div>
     </div>
 
-    <!-- 2. 会员中心：三档并列（仅登录后展示） -->
+    <!-- 2. 会员中心：三档并排（仅登录后展示） -->
     <div v-if="userStore.isLoggedIn" class="membership-section app-card">
 
       <div class="section-top-header">
@@ -83,38 +85,28 @@
         </span>
       </div>
 
-      <div class="member-tiers-grid">
+      <div class="tier-grid">
         <!-- 普通用户（免费） -->
-        <div class="tier-box tier-free" :class="{ 'is-current': currentTierType === 'free' }">
-          <div v-if="currentTierType === 'free'" class="ribbon-tag">当前</div>
-          <div class="tier-header">
-            <div class="tier-title">普通用户</div>
-            <div class="tier-badge-pill">基础体验</div>
-          </div>
-          <div class="tier-privilege">每月 10 条</div>
-          <div class="tier-price-row">
-            <span class="price-val free-val">免费</span>
-          </div>
-          <button v-if="currentTierType === 'free'" class="tier-buy-btn current-btn" disabled>使用中</button>
-          <div v-else class="tier-btn-placeholder"></div>
+        <div class="tier-col" :class="{ 'is-current': currentTierType === 'free' }">
+          <span v-if="currentTierType === 'free'" class="tier-ribbon">当前</span>
+          <span class="tier-name">普通用户</span>
+          <span class="tier-sub">基础体验</span>
+          <span class="tier-privilege">每月 10 条</span>
+          <span class="tier-price free-price">免费</span>
+          <button v-if="currentTierType === 'free'" class="tier-btn current-btn" disabled>使用中</button>
+          <span v-else class="tier-btn-ghost"></span>
         </div>
 
         <!-- 会员（进阶） -->
-        <div class="tier-box tier-member" :class="{ 'is-current': currentTierType === 'member' }">
-          <div v-if="currentTierType === 'member'" class="ribbon-tag">当前</div>
-          <div v-else class="ribbon-tag hot-tag">推荐</div>
-          <div class="tier-header">
-            <div class="tier-title">会员</div>
-            <div class="tier-badge-pill member-pill">畅享精选</div>
-          </div>
-          <div class="tier-privilege">每月 30 条</div>
-          <div class="tier-price-row">
-            <span class="price-currency">¥</span>
-            <span class="price-val">{{ memberPrice }}</span>
-            <span class="price-unit">/年</span>
-          </div>
+        <div class="tier-col tier-col-member" :class="{ 'is-current': currentTierType === 'member' }">
+          <span v-if="currentTierType === 'member'" class="tier-ribbon">当前</span>
+          <span v-else class="tier-ribbon ribbon-hot">推荐</span>
+          <span class="tier-name">会员</span>
+          <span class="tier-sub tier-sub-accent">畅享精选</span>
+          <span class="tier-privilege">每月 30 条</span>
+          <span class="tier-price"><span class="price-currency">¥</span>{{ memberPrice }}<span class="price-unit">/年</span></span>
           <button
-            class="tier-buy-btn member-btn"
+            class="tier-btn"
             :class="{ 'current-btn': currentTierType === 'member' }"
             :disabled="currentTierType === 'member'"
             @click="buyMembership('member')"
@@ -124,21 +116,15 @@
         </div>
 
         <!-- 大会员（旗舰） -->
-        <div class="tier-box tier-vip" :class="{ 'is-current': currentTierType === 'vip' }">
-          <div v-if="currentTierType === 'vip'" class="ribbon-tag gold-ribbon">当前</div>
-          <div v-else class="ribbon-tag vip-ribbon">尊贵特权</div>
-          <div class="tier-header">
-            <div class="tier-title vip-title">大会员</div>
-            <div class="tier-badge-pill vip-pill">每日更新</div>
-          </div>
-          <div class="tier-privilege vip-privilege">每天 30 条</div>
-          <div class="tier-price-row">
-            <span class="price-currency vip-currency">¥</span>
-            <span class="price-val vip-val">{{ vipPrice }}</span>
-            <span class="price-unit vip-unit">/年</span>
-          </div>
+        <div class="tier-col tier-col-vip" :class="{ 'is-current': currentTierType === 'vip' }">
+          <span v-if="currentTierType === 'vip'" class="tier-ribbon">当前</span>
+          <span v-else class="tier-ribbon ribbon-hot">尊贵特权</span>
+          <span class="tier-name">大会员</span>
+          <span class="tier-sub tier-sub-accent">每日更新</span>
+          <span class="tier-privilege">每天 30 条</span>
+          <span class="tier-price"><span class="price-currency">¥</span>{{ vipPrice }}<span class="price-unit">/年</span></span>
           <button
-            class="tier-buy-btn vip-btn"
+            class="tier-btn"
             :class="{ 'current-btn': currentTierType === 'vip' }"
             :disabled="currentTierType === 'vip'"
             @click="buyMembership('vip')"
@@ -161,31 +147,27 @@
       <div class="menu-row" @click="$router.push('/privacy')">
         <span class="row-title">隐私政策</span>
         <div class="row-right">
-          <span class="arrow-right">›</span>
-        </div>
-      </div>
-
-      <div v-if="userStore.isLoggedIn" class="menu-row" @click="handleLogout">
-        <span class="row-title">退出登录</span>
-        <div class="row-right">
-          <span class="arrow-right">›</span>
-        </div>
-      </div>
-
-      <div v-if="userStore.isLoggedIn" class="menu-row" @click="handleStartDeleteAccount">
-        <span class="row-title text-danger">注销账号</span>
-        <div class="row-right">
-          <span class="arrow-right">›</span>
+          <van-icon name="arrow" class="arrow-icon" />
         </div>
       </div>
     </div>
 
-    <!-- 网站 ICP 备案信息 -->
-    <footer class="site-icp-footer">
-      <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">
-        鄂ICP备17003072号-17
-      </a>
-    </footer>
+    <!-- 3.1 账号操作：与常规菜单分开，避免误触 -->
+    <div v-if="userStore.isLoggedIn" class="menu-card app-card">
+      <div class="menu-row" @click="handleLogout">
+        <span class="row-title">退出登录</span>
+        <div class="row-right">
+          <van-icon name="arrow" class="arrow-icon" />
+        </div>
+      </div>
+
+      <div class="menu-row" @click="handleStartDeleteAccount">
+        <span class="row-title text-danger">注销账号</span>
+        <div class="row-right">
+          <van-icon name="arrow" class="arrow-icon" />
+        </div>
+      </div>
+    </div>
 
     <!-- 开发测试 Mock 支付弹窗 -->
     <van-dialog
@@ -257,7 +239,7 @@ import { showToast, showSuccessToast, showConfirmDialog, showLoadingToast, close
 import { useUserStore } from '@/stores/user'
 import { getMembershipConfig, createH5Order, checkOrderStatus, mockPaySuccess } from '@/api/membership'
 import { deleteAccount, updateUserProfile } from '@/api/user'
-import { sendSms } from '@/api/auth'
+import { sendSms, logout as logoutApi } from '@/api/auth'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -435,6 +417,8 @@ const handleLogout = () => {
     message: '确定要退出登录吗？'
   })
     .then(() => {
+      // 通知服务端吊销该账号全部 Token，避免旧凭证在其它设备继续有效
+      logoutApi().catch(() => {})
       userStore.logout()
       showSuccessToast('已退出登录')
     })
@@ -521,7 +505,7 @@ onMounted(() => {
 .my-page {
   min-height: 100vh;
   background-color: var(--bg-color);
-  padding: 10px 12px 30px;
+  padding: 10px 12px 16px;
 }
 
 /* ---------- 1. 用户信息卡片 ---------- */
@@ -607,11 +591,16 @@ onMounted(() => {
 
 .avatar-crown {
   position: absolute;
-  top: -8px;
-  right: -5px;
-  font-size: 15px;
-  line-height: 1;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3));
+  top: -6px;
+  right: -4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #d4af37;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .user-info-text {
@@ -629,7 +618,7 @@ onMounted(() => {
 .user-display-name {
   font-size: 16px;
   font-weight: 600;
-  color: #222222;
+  color: var(--text-main);
   line-height: 1.3;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -637,14 +626,13 @@ onMounted(() => {
 }
 
 .name-edit-icon {
-  font-size: 12px;
-  color: #94a3b8;
-  opacity: 0.8;
+  font-size: 13px;
+  color: var(--text-secondary);
 }
 
 .phone-sub-line {
-  font-size: 12px;
-  color: #888888;
+  font-size: 13px;
+  color: var(--text-secondary);
   margin-top: 4px;
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
@@ -652,19 +640,19 @@ onMounted(() => {
 
 .role-capsule-badge {
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 12px;
   padding: 3px 9px;
   border-radius: 12px;
   font-weight: 500;
   background-color: #f1f5f9;
-  color: #64748b;
+  color: var(--text-secondary);
   display: flex;
   align-items: center;
   gap: 3px;
 }
 
 .badge-icon {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1;
 }
 
@@ -726,7 +714,7 @@ onMounted(() => {
 }
 
 .col-label {
-  font-size: 11px;
+  font-size: 12px;
   color: #888888;
   margin-top: 4px;
 }
@@ -737,8 +725,8 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 14px 16px;
-  background: linear-gradient(135deg, #ffffff 0%, #f6fbf8 100%);
-  border: 1px solid #d1fae5;
+  background: #ffffff;
+  border: 1px solid var(--card-border);
   cursor: pointer;
 }
 
@@ -750,7 +738,10 @@ onMounted(() => {
 }
 
 .verify-icon {
-  font-size: 26px;
+  color: var(--success-color);
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
 }
 
 .verify-texts {
@@ -768,31 +759,31 @@ onMounted(() => {
 .verify-title {
   font-size: 15px;
   font-weight: 700;
-  color: #1f2937;
+  color: var(--text-main);
 }
 
 .verify-status-badge {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   padding: 2px 7px;
   border-radius: 10px;
 }
 
 .verify-status-badge.verified {
-  background: #dcfce7;
-  color: #15803d;
-  border: 1px solid #86efac;
+  background: #e8f3ec;
+  color: var(--success-color);
+  border: 1px solid #cfe5d8;
 }
 
 .verify-status-badge.unverified {
-  background: #fef3c7;
-  color: #b45309;
-  border: 1px solid #fde68a;
+  background: #faf0e2;
+  color: var(--warning-color);
+  border: 1px solid #f0dfc0;
 }
 
 .verify-desc {
-  font-size: 11px;
-  color: #64748b;
+  font-size: 12px;
+  color: var(--text-secondary);
   line-height: 1.3;
 }
 
@@ -811,7 +802,7 @@ onMounted(() => {
 
 .verify-done-text {
   font-size: 12px;
-  color: #94a3b8;
+  color: var(--text-secondary);
 }
 
 /* ---------- 2. 会员中心 ---------- */
@@ -833,247 +824,185 @@ onMounted(() => {
   gap: 7px;
 }
 
+.header-sub-tag {
+  font-size: 11px;
+  line-height: 1.5;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-weight: 600;
+  color: var(--primary-text);
+  background: var(--primary-soft);
+}
+
 .title-bold {
   font-size: 15px;
   font-weight: 700;
-  color: #222222;
+  color: var(--text-main);
   letter-spacing: 0.3px;
 }
 
-.header-sub-tag {
-  font-size: 10px;
-  padding: 1px 6px;
-  border-radius: 8px;
-  background: linear-gradient(135deg, #fff1f0 0%, #fee2e2 100%);
-  color: #dc2626;
-  font-weight: 500;
-}
-
 .expire-tip {
-  font-size: 11px;
-  color: #94a3b8;
+  font-size: 12px;
+  color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
-.member-tiers-grid {
+.tier-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
+  align-items: stretch;
 }
 
-.tier-box {
-  border: 1px solid #edf2f7;
-  border-radius: 9px;
-  padding: 10px 6px 10px;
-  text-align: center;
+.tier-col {
   position: relative;
-  background-color: #ffffff;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  min-height: 126px;
-  transition: all 0.25s ease;
+  align-items: center;
+  gap: 5px;
+  /* 顶部预留角标高度，三列内容始终对齐 */
+  padding: 24px 7px 10px;
+  border: 1px solid #eae4dc;
+  border-radius: 10px;
+  background-color: #ffffff;
   box-sizing: border-box;
 }
 
-/* 普通卡片 */
-.tier-box.tier-free {
-  background: linear-gradient(180deg, #ffffff 0%, #f9fafb 100%);
-  border-color: #e5e7eb;
+/* 会员档用极浅暖底区分，不靠金色渐变 */
+.tier-col-member {
+  background: #fffcf6;
+  border-color: #f0dcc0;
 }
 
-/* 会员卡片：琥珀金精致轻奢 */
-.tier-box.tier-member {
-  background: linear-gradient(180deg, #fffbf4 0%, #fff7eb 100%);
-  border-color: #fed7aa;
+.tier-col-vip {
+  background: #fffdf8;
+  border-color: #eed9b0;
 }
 
-.tier-box.tier-member.is-current {
-  border-color: #f59e0b;
-  box-shadow: 0 0 0 1.5px #f59e0b, 0 3px 10px rgba(245, 158, 11, 0.15);
+.tier-col.is-current {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 1px var(--primary-color);
 }
 
-/* 大会员卡片：浅金尊贵质感（清爽不深沉） */
-.tier-box.tier-vip {
-  background: linear-gradient(180deg, #fffdf8 0%, #fef8eb 100%);
-  border-color: #fde68a;
-  box-shadow: 0 3px 10px rgba(245, 158, 11, 0.08);
-}
-
-.tier-box.tier-vip.is-current {
-  border-color: #f59e0b;
-  box-shadow: 0 0 0 1.5px #f59e0b, 0 4px 12px rgba(245, 158, 11, 0.18);
-}
-
-.ribbon-tag {
+/* 右上角状态角标 */
+.tier-ribbon {
   position: absolute;
   top: 0;
   right: 0;
-  background-color: #64748b;
-  color: #ffffff;
-  font-size: 9px;
+  padding: 2px 7px;
+  border-radius: 0 9px 0 8px;
+  font-size: 11px;
+  font-weight: 600;
   line-height: 1.4;
-  padding: 1px 6px;
-  border-radius: 0 8px 0 7px;
-  font-weight: 500;
-}
-
-.ribbon-tag.hot-tag {
-  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-  box-shadow: 0 1px 3px rgba(217, 119, 6, 0.3);
-}
-
-.ribbon-tag.vip-ribbon {
-  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
   color: #ffffff;
+  background: var(--primary-color);
 }
 
-.ribbon-tag.gold-ribbon {
-  background: linear-gradient(135deg, #f59e0b 0%, #b45309 100%);
-  color: #ffffff;
+.tier-ribbon.ribbon-hot {
+  background: var(--warning-color);
+}
+
+.tier-name {
+  font-size: 14px;
   font-weight: 700;
-}
-
-.tier-header {
-  margin-bottom: 5px;
-}
-
-.tier-title {
-  font-size: 13.5px;
-  font-weight: 700;
-  color: #334155;
+  color: var(--text-main);
   line-height: 1.3;
+  white-space: nowrap;
 }
 
-.tier-title.vip-title {
-  color: #92400e;
+.tier-sub {
+  font-size: 11px;
+  line-height: 1.5;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: #f5f2ee;
+  white-space: nowrap;
 }
 
-.tier-badge-pill {
-  display: inline-block;
-  font-size: 9.5px;
-  padding: 1px 5px;
-  border-radius: 6px;
-  background-color: #f1f5f9;
-  color: #64748b;
-  margin-top: 3px;
-}
-
-.tier-badge-pill.member-pill {
-  background-color: #fef3c7;
-  color: #b45309;
-}
-
-.tier-badge-pill.vip-pill {
-  background-color: #fef3c7;
-  color: #92400e;
+.tier-sub-accent {
+  color: var(--warning-color);
+  background: #faf0e2;
 }
 
 .tier-privilege {
-  font-size: 11px;
-  color: #64748b;
-  line-height: 1.3;
-  margin-bottom: 7px;
-  font-weight: 500;
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+  white-space: nowrap;
 }
 
-.tier-privilege.vip-privilege {
-  color: #b45309;
+/* 价格靠底，保证三列的价格与按钮纵向对齐 */
+.tier-price {
+  margin-top: auto;
+  padding-top: 4px;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-main);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.tier-price-row {
-  margin-bottom: 8px;
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
+.tier-price.free-price {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-secondary);
 }
 
 .price-currency {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  color: #b45309;
   margin-right: 1px;
 }
 
-.price-val {
-  font-size: 15px;
-  font-weight: 700;
-  color: #b45309;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+.price-unit {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-secondary);
+  margin-left: 1px;
 }
 
-.price-val.free-val {
-  color: #64748b;
+.tier-btn {
+  width: 100%;
+  height: 32px;
+  line-height: 31px;
+  border-radius: 16px;
   font-size: 13px;
   font-weight: 600;
-}
-
-.price-unit {
-  font-size: 9.5px;
-  font-weight: 400;
-  color: #94a3b8;
-}
-
-.price-currency.vip-currency,
-.price-val.vip-val {
-  color: #b45309;
-}
-
-.price-unit.vip-unit {
-  color: #94a3b8;
-}
-
-.tier-buy-btn {
-  width: 100%;
-  height: 26px;
-  line-height: 25px;
-  margin-top: auto;
-  border-radius: 13px;
-  font-size: 11px;
-  font-weight: 600;
   cursor: pointer;
-  padding: 0;
+  padding: 0 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   border: none;
-  transition: all 0.2s;
+  background: var(--primary-gradient);
+  color: #ffffff;
+  white-space: nowrap;
+  transition: opacity 0.2s ease, transform 0.2s ease;
   box-sizing: border-box;
 }
 
-.tier-buy-btn.member-btn {
-  background: linear-gradient(135deg, #fbb838 0%, #f59e0b 100%);
-  color: #ffffff;
-  box-shadow: 0 2px 6px rgba(245, 158, 11, 0.25);
+.tier-btn:active {
+  opacity: 0.88;
+  transform: scale(0.98);
 }
 
-.tier-buy-btn.member-btn:active {
-  transform: scale(0.97);
-}
-
-.tier-buy-btn.vip-btn {
-  background: linear-gradient(135deg, #fcd34d 0%, #f59e0b 100%);
-  color: #78350f;
-  box-shadow: 0 2px 6px rgba(245, 158, 11, 0.2);
-}
-
-.tier-buy-btn.vip-btn:active {
-  transform: scale(0.97);
-}
-
-.tier-buy-btn.current-btn {
-  background-color: #f1f5f9;
-  color: #94a3b8;
-  border: 1px solid #e2e8f0;
-  box-shadow: none;
+.tier-btn.current-btn {
+  background-color: #f0eee9;
+  background-image: none;
+  color: var(--text-secondary);
+  border: 1px solid #e6e0d8;
+  font-weight: 500;
   cursor: default;
 }
 
-.tier-box.tier-vip .tier-buy-btn.current-btn {
-  background-color: #fef3c7;
-  color: #b45309;
-  border: 1px solid #fde68a;
-}
-
-.tier-btn-placeholder {
-  height: 26px;
-  margin-top: auto;
+/* 免费档非当前态：占住按钮位，保持三列高度一致 */
+.tier-btn-ghost {
+  display: block;
+  width: 100%;
+  height: 32px;
 }
 
 /* ---------- 3. 菜单 ---------- */
@@ -1098,11 +1027,11 @@ onMounted(() => {
 
 .row-title {
   font-size: 14px;
-  color: #333333;
+  color: var(--text-main);
 }
 
 .row-title.text-danger {
-  color: #e74c3c;
+  color: var(--primary-text);
 }
 
 .row-right {
@@ -1112,36 +1041,17 @@ onMounted(() => {
 
 .sub-text {
   font-size: 13px;
-  color: #999999;
+  color: var(--text-secondary);
 }
 
 .phone-highlight {
-  color: #4a9fe0;
+  color: var(--male-color);
 }
 
-.arrow-right {
+.arrow-icon {
   font-size: 16px;
-  color: #cccccc;
+  color: var(--text-light);
   line-height: 1;
-}
-
-/* ---------- 网站 ICP 备案信息 ---------- */
-.site-icp-footer {
-  text-align: center;
-  padding: 18px 0 24px 0;
-}
-
-.site-icp-footer a {
-  font-size: 12px;
-  color: #999999;
-  text-decoration: none;
-  transition: color 0.2s ease;
-}
-
-.site-icp-footer a:hover,
-.site-icp-footer a:active {
-  color: #666666;
-  text-decoration: underline;
 }
 
 /* ---------- 弹窗内部样式 ---------- */
@@ -1149,7 +1059,7 @@ onMounted(() => {
   padding: 16px;
   font-size: 13px;
   line-height: 1.6;
-  color: #666666;
+  color: var(--text-regular);
 }
 
 .delete-verify-box {
@@ -1158,7 +1068,7 @@ onMounted(() => {
 
 .delete-tip {
   font-size: 12px;
-  color: #666666;
+  color: var(--text-regular);
   margin-bottom: 12px;
 }
 
@@ -1184,7 +1094,7 @@ onMounted(() => {
   border: 1px solid #dddddd;
   border-radius: 4px;
   font-size: 12px;
-  color: #666666;
+  color: var(--text-regular);
   cursor: pointer;
 }
 

@@ -8,4 +8,5 @@ from .report import Report
 from .user_block import UserBlock
 from .pending_notice import PendingNotice
 from .notice_wish import NoticeWish
+from .sms_code import SmsCode
 

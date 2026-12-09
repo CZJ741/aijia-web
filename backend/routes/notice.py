@@ -1,20 +1,28 @@
 # backend/routes/notice.py
 """启事发布 + 查看（随机分配+筛选+配额）"""
 import os
-import re
-import json
 import uuid
 import io
 from datetime import datetime, date
-from flask import Blueprint, request, jsonify, current_app
-from sqlalchemy import func, and_, or_
-from werkzeug.utils import secure_filename
+from flask import Blueprint, request, jsonify, current_app, g
+from sqlalchemy import func
 from PIL import Image
-from models import db, User, Notice, NoticeView, Report, UserBlock, PendingNotice
+from models import db, User, Notice, NoticeView, Report, UserBlock
 from services.quota_service import get_membership_limit, get_quota_info
+from services.notice_fields import (
+    apply_notice_field_updates,
+    attach_publisher_verification,
+    age_from_birthday,
+    notice_field_updates,
+    pending_from_item,
+    to_int,
+)
+from services.income_service import coerce_income, income_band_range, IncomeValueError
 from utils.file_cleaner import delete_notice_images
 from utils.wechat_security import WeChatSecurity
-from services.extract_service import extract_key_values
+from utils.request_user import get_request_user, login_required
+from utils.validators import is_valid_phone
+from services.view_counter import should_count
 
 
 notice_bp = Blueprint('notice', __name__)
@@ -31,35 +39,13 @@ def _mask_phone(phone):
     return phone[:3] + '****' + phone[7:]
 
 
-def _attach_publisher_verification(notices):
-    """批量挂载发布人实名认证状态，避免 N+1 查询"""
-    if not notices:
-        return []
-    user_ids = {n.user_id for n in notices if n.user_id}
-    verified_user_ids = set()
-    if user_ids:
-        verified_users = User.query.filter(User.id.in_(user_ids), User.is_verified == 1).all()
-        verified_user_ids = {u.id for u in verified_users}
-
-    result = []
-    for n in notices:
-        is_verified = n.user_id in verified_user_ids
-        d = n.to_dict(is_publisher_verified=is_verified)
-        result.append(d)
-    return result
-
-
-
-def _get_user(user_id=None, phone=None):
-    """从请求参数/header中获取用户"""
-    if user_id:
-        return User.query.get(int(user_id))
-    if phone:
-        return User.query.filter_by(phone=phone).first()
-    return None
+def _is_h5_client():
+    """H5 端会带 X-Client: h5；小程序等老客户端没有该头，保持宽松。"""
+    return (request.headers.get('X-Client') or '').strip().lower() == 'h5'
 
 
 @notice_bp.route('/publish', methods=['POST'])
+@login_required(message='请先登录后再发布启事')
 def publish():
     """发布启事"""
     data = request.get_json() or {}
@@ -68,91 +54,47 @@ def publish():
     gender = data.get('gender', '')
 
     # 校验必填项
-    if not phone or not re.match(r'^1[3-9]\d{9}$', phone):
+    if not is_valid_phone(phone):
         return jsonify(code=400, msg='请输入正确的手机号码'), 400
     if not name:
         return jsonify(code=400, msg='请输入姓名'), 400
     if not gender:
         return jsonify(code=400, msg='请选择性别'), 400
-    age = data.get('age')
-    try:
-        age = int(age) if age is not None and str(age).strip() != '' else 0
-    except (ValueError, TypeError):
-        age = 0
 
+    age = to_int(data.get('age'))
     if age <= 0:
-        birthday = (data.get('birthday') or '').strip()
-        if birthday:
-            match = re.search(r'(\d{4})', birthday)
-            if match:
-                age = datetime.now().year - int(match.group(1))
+        age = age_from_birthday(data.get('birthday'))
     if age <= 0:
         return jsonify(code=400, msg='请输入有效年龄'), 400
 
+    work_city = (data.get('workCity') or '').strip()
+    if not work_city and _is_h5_client():
+        return jsonify(code=400, msg='请输入工作城市'), 400
+
     housing_location = (data.get('housingLocation') or '').strip()
     if not housing_location:
-        return jsonify(code=400, msg='请选择住房位置'), 400
+        return jsonify(code=400, msg='请输入房产城市'), 400
 
     publisher_role = (data.get('publisherRole') or '').strip()
     if not publisher_role:
         return jsonify(code=400, msg='请选择发布人身份'), 400
 
+    try:
+        fields = notice_field_updates(data)
+    except IncomeValueError as e:
+        return jsonify(code=400, msg=str(e)), 400
+    fields['age'] = age
 
-    # 登录鉴权：检查发布者是否已登录
-    req_user_id = request.headers.get('X-User-Id')
-    current_user = None
-    if req_user_id:
-        try:
-            current_user = User.query.get(int(req_user_id))
-        except (ValueError, TypeError):
-            pass
-
-    if not current_user:
-        return jsonify(code=401, msg='请先登录后再发布启事'), 401
+    user = g.user
 
     # 微信内容安全机审 (msgSecCheck)：检查启事文本是否违规
-    sec_content = f"{name} {data.get('nickname', '')} {data.get('occupation', '')} {data.get('remark', '')} {housing_location}"
-    is_safe, sec_err = WeChatSecurity.check_text(sec_content, openid=current_user.openid)
+    sec_content = f"{name} {data.get('nickname', '')} {data.get('occupation', '')} {data.get('remark', '')} {work_city} {housing_location}"
+    is_safe, sec_err = WeChatSecurity.check_text(sec_content, openid=user.openid)
     if not is_safe:
         return jsonify(code=400, msg=sec_err or '内容包含违规或敏感信息，请修改后重试'), 400
 
-    # 发布者资料独立于启事对象资料。
-    user = current_user
-
-    # 一个手机号可发布多条启事，始终新增
-    images_input = data.get('images', [])
-    if isinstance(images_input, str):
-        try:
-            images_input = json.loads(images_input)
-        except Exception:
-            images_input = []
-    if not isinstance(images_input, list):
-        images_input = []
-    # 限制最多9张
-    images_input = images_input[:9]
-
-    notice = Notice(
-        user_id=user.id,
-        publisher_role=publisher_role,
-        phone=phone,
-        name=name,
-        nickname=data.get('nickname', ''),
-        gender=gender,
-        age=age,
-        social_account=(data.get('socialAccount') or '').strip(),
-        housing_location=housing_location,
-        occupation=data.get('occupation', ''),
-        income=data.get('income', ''),
-        education=(data.get('education') or '').strip(),
-        is_public_sector=data.get('isPublicSector', False),
-        height=data.get('height', 0) or 0,
-        weight=data.get('weight', 0) or 0,
-        images=json.dumps(images_input, ensure_ascii=False),
-        remark=data.get('remark', ''),
-        source='user',
-        created_at=datetime.utcnow(),
-        updated_at=datetime.utcnow()
-    )
+    now = datetime.utcnow()
+    notice = Notice(user_id=user.id, source='user', created_at=now, updated_at=now, **fields)
 
     db.session.add(notice)
     db.session.flush()
@@ -175,6 +117,11 @@ def update_notice(notice_id):
 
     data = request.get_json() or {}
 
+    if _is_h5_client():
+        work_city = data['workCity'] if 'workCity' in data else notice.work_city
+        if not str(work_city or '').strip():
+            return jsonify(code=400, msg='请输入工作城市'), 400
+
     # 微信内容安全机审 (msgSecCheck)：检查启事文本是否违规
     check_name = (data.get('name') or notice.name or '').strip()
     check_nick = (data.get('nickname') or notice.nickname or '').strip()
@@ -184,44 +131,12 @@ def update_notice(notice_id):
     is_safe, sec_err = WeChatSecurity.check_text(sec_content)
     if not is_safe:
         return jsonify(code=400, msg=sec_err or '修改内容包含违规或敏感信息，请修改后重试'), 400
-    if 'publisherRole' in data:
-        notice.publisher_role = (data.get('publisherRole') or '本人').strip()
-    notice.name = (data.get('name') or '').strip()
-    notice.nickname = (data.get('nickname') or '').strip()
-    notice.gender = data.get('gender', notice.gender)
-    if 'age' in data:
-        try:
-            notice.age = int(data.get('age') or 0)
-        except (ValueError, TypeError):
-            pass
-    elif 'birthday' in data:
-        b_str = (data.get('birthday') or '').strip()
-        m = re.search(r'(\d{4})', b_str)
-        if m:
-            notice.age = datetime.now().year - int(m.group(1))
-    if 'socialAccount' in data:
-        notice.social_account = (data.get('socialAccount') or '').strip()
-    if 'housingLocation' in data:
-        notice.housing_location = (data.get('housingLocation') or '本地').strip()
-    notice.occupation = data.get('occupation', '')
-    notice.income = data.get('income', '')
-    if 'education' in data:
-        notice.education = (data.get('education') or '').strip()
-    notice.is_public_sector = data.get('isPublicSector', False)
-    notice.height = data.get('height', 0) or 0
-    notice.weight = data.get('weight', 0) or 0
 
-    if 'images' in data:
-        images_input = data.get('images', [])
-        if isinstance(images_input, str):
-            try:
-                images_input = json.loads(images_input)
-            except Exception:
-                images_input = []
-        if not isinstance(images_input, list):
-            images_input = []
-        notice.images = json.dumps(images_input[:9], ensure_ascii=False)
-    notice.remark = data.get('remark', '')
+    try:
+        apply_notice_field_updates(notice, data)
+    except IncomeValueError as e:
+        return jsonify(code=400, msg=str(e)), 400
+
     notice.updated_at = datetime.utcnow()
     db.session.commit()
 
@@ -368,8 +283,7 @@ def upload_image():
 @notice_bp.route('/list', methods=['GET'])
 def get_notices():
     """启事分配：free/member每月1号分配，vip每天分配，未登录展示公开推荐"""
-    user_id = request.args.get('userId') or request.headers.get('X-User-Id')
-    user = User.query.get(int(user_id)) if user_id and str(user_id).isdigit() else None
+    user = get_request_user(prefer_query=True)
 
     # 筛选条件
     gender = request.args.get('gender')
@@ -410,7 +324,17 @@ def get_notices():
         if max_weight:
             q = q.filter(Notice.weight <= max_weight)
         if income:
-            q = q.filter(Notice.income.like(f'%{income}%'))
+            band = income_band_range(income)
+            if band:
+                low, high = band
+                if low is not None:
+                    q = q.filter(Notice.income >= low)
+                if high is not None:
+                    q = q.filter(Notice.income < high)
+            else:
+                threshold = coerce_income(income)
+                if threshold is not None:
+                    q = q.filter(Notice.income >= threshold)
         if education:
             q = q.filter(Notice.education == education)
         if is_public_sector is not None and is_public_sector != '':
@@ -436,7 +360,7 @@ def get_notices():
         nq = Notice.query.order_by(func.rand())
         nq = _apply_filters(nq)
         notices = nq.limit(GUEST_RECOMMEND_LIMIT).all()
-        notice_list = _attach_publisher_verification(notices)
+        notice_list = attach_publisher_verification(notices)
         for item in notice_list:
             item['phone'] = _mask_phone(item['phone'])
         return jsonify(code=0, data={
@@ -507,7 +431,7 @@ def get_notices():
     quota = get_quota_info(user, len(assigned_ids))
 
     # 手机号脱敏并携带发布人实名状态
-    notice_list = _attach_publisher_verification(notices)
+    notice_list = attach_publisher_verification(notices)
     for item in notice_list:
         item['phone'] = _mask_phone(item['phone'])
 
@@ -528,23 +452,46 @@ def get_notice_history():
 
 
 
-@notice_bp.route('/viewPhone', methods=['POST'])
-def view_phone():
-    """查看完整手机号（需登录；查看其他用户启事时按需获取）"""
-    user_id = request.args.get('userId') or request.headers.get('X-User-Id')
-    if not user_id:
-        return jsonify(code=401, msg='请先登录'), 401
-
-    user = User.query.get(int(user_id))
-    if not user:
-        return jsonify(code=401, msg='用户不存在'), 401
-
-    data = request.get_json() or {}
-    notice_id = data.get('noticeId')
+@notice_bp.route('/view', methods=['POST'])
+def record_notice_view():
+    """公开浏览量 +1：无需登录；同一访客 10 分钟内重复打开只计一次，发布者本人不计。"""
+    data = request.get_json(silent=True) or {}
+    notice_id = to_int(data.get('noticeId'))
     if not notice_id:
         return jsonify(code=400, msg='缺少启事ID'), 400
 
-    notice = Notice.query.get(int(notice_id))
+    notice = db.session.get(Notice, notice_id)
+    if not notice:
+        return jsonify(code=404, msg='启事不存在'), 404
+
+    user = get_request_user()
+    is_owner = bool(user and notice.user_id and user.id == notice.user_id)
+    viewer_key = f'u{user.id}' if user else (request.remote_addr or 'anonymous')
+
+    if not is_owner and should_count(notice_id, viewer_key):
+        Notice.query.filter(Notice.id == notice_id).update(
+            {Notice.view_count: Notice.view_count + 1},
+            synchronize_session=False
+        )
+        db.session.commit()
+        db.session.refresh(notice)
+
+    return jsonify(code=0, data={
+        'noticeId': str(notice.id),
+        'viewCount': notice.view_count or 0
+    })
+
+
+@notice_bp.route('/viewPhone', methods=['POST'])
+@login_required(prefer_query=True)
+def view_phone():
+    """查看完整手机号（需登录；查看其他用户启事时按需获取）"""
+    data = request.get_json() or {}
+    notice_id = to_int(data.get('noticeId'))
+    if not notice_id:
+        return jsonify(code=400, msg='缺少启事ID'), 400
+
+    notice = Notice.query.get(notice_id)
     if not notice:
         return jsonify(code=404, msg='启事不存在'), 404
 
@@ -569,18 +516,13 @@ def view_phone():
 
 
 @notice_bp.route('/delete/<int:notice_id>', methods=['POST'])
+@login_required()
 def delete_notice(notice_id):
     """删除启事（仅启事所有者可操作）
 
     删除内容：启事本身 + 关联的浏览记录(notice_views)
     """
-    user_id = request.headers.get('X-User-Id')
-    if not user_id:
-        return jsonify(code=401, msg='请先登录'), 401
-
-    user = User.query.get(int(user_id))
-    if not user:
-        return jsonify(code=401, msg='用户不存在'), 401
+    user = g.user
 
     notice = Notice.query.get(notice_id)
     if not notice:
@@ -607,18 +549,13 @@ def delete_notice(notice_id):
 
 
 @notice_bp.route('/report', methods=['POST'])
+@login_required(message='请先登录后再提交举报')
 def report_notice():
     """UGC 内容举报接口（审核合规刚需）"""
-    user_id = request.headers.get('X-User-Id')
-    if not user_id:
-        return jsonify(code=401, msg='请先登录后再提交举报'), 401
-
-    user = User.query.get(int(user_id))
-    if not user:
-        return jsonify(code=401, msg='用户不存在'), 401
+    user = g.user
 
     data = request.get_json() or {}
-    notice_id = data.get('noticeId')
+    notice_id = to_int(data.get('noticeId'))
     reason = (data.get('reason') or '').strip()
     description = (data.get('description') or '').strip()
 
@@ -627,7 +564,7 @@ def report_notice():
     if not reason:
         return jsonify(code=400, msg='请选择举报原因'), 400
 
-    notice = Notice.query.get(int(notice_id))
+    notice = Notice.query.get(notice_id)
     if not notice:
         return jsonify(code=404, msg='举报的启事不存在或已被下架'), 404
 
@@ -648,84 +585,6 @@ def report_notice():
 # ============================================================
 # 外部渠道数据接收开放接口
 # ============================================================
-
-def _parse_notice_item(item_data, channel_name):
-    """
-    辅助解析外部传入的单条启事数据（转为待审核 PendingNotice 对象）
-    """
-    raw_str = ''
-    if isinstance(item_data, str):
-        raw_str = item_data
-        extracted = extract_key_values(item_data)
-    elif isinstance(item_data, dict):
-        raw_str = json.dumps(item_data, ensure_ascii=False)
-        if 'text' in item_data and len(item_data) == 1:
-            extracted = extract_key_values(item_data.get('text', ''))
-        else:
-            extracted = item_data
-    else:
-        return None
-
-    # 年龄解析
-    age_val = 0
-    try:
-        age_val = int(extracted.get('age') or 0)
-    except (ValueError, TypeError):
-        pass
-
-    # 身高 / 体重解析
-    height_val = 0
-    try:
-        height_val = int(extracted.get('height') or 0)
-    except (ValueError, TypeError):
-        pass
-
-    weight_val = 0
-    try:
-        weight_val = int(extracted.get('weight') or 0)
-    except (ValueError, TypeError):
-        pass
-
-    # 图片处理（支持 list 或 JSON 字符串）
-    images = extracted.get('images', [])
-    if isinstance(images, list):
-        images_json = json.dumps(images, ensure_ascii=False)
-    elif isinstance(images, str):
-        images_json = images
-    else:
-        images_json = '[]'
-
-    # 体制内布尔转换
-    is_public_sector = False
-    raw_ps = extracted.get('isPublicSector')
-    if isinstance(raw_ps, bool):
-        is_public_sector = raw_ps
-    elif raw_ps is not None:
-        is_public_sector = str(raw_ps).lower() in ('true', '1', 'yes')
-
-    pending_notice = PendingNotice(
-        channel=channel_name or 'aibao',
-        phone=str(extracted.get('phone') or '').strip(),
-        name=str(extracted.get('name') or '').strip(),
-        nickname=str(extracted.get('nickname') or '').strip(),
-        gender=str(extracted.get('gender') or '').strip(),
-        age=age_val,
-        social_account=str(extracted.get('socialAccount') or extracted.get('wechat') or '').strip(),
-        occupation=str(extracted.get('occupation') or '').strip(),
-        income=str(extracted.get('income') or '').strip(),
-        is_public_sector=is_public_sector,
-        height=height_val,
-        weight=weight_val,
-        publisher_role=str(extracted.get('publisherRole') or '本人').strip(),
-        housing_location=str(extracted.get('housingLocation') or '本地').strip(),
-        images=images_json,
-        remark=str(extracted.get('remark') or '').strip(),
-        raw_data=raw_str,
-        status='pending',
-        created_at=datetime.utcnow()
-    )
-    return pending_notice
-
 
 @notice_bp.route('/receive', methods=['POST'])
 def receive_notice():
@@ -788,7 +647,7 @@ def receive_notice():
     errors = []
 
     for idx, item in enumerate(items_to_process):
-        pending = _parse_notice_item(item, channel)
+        pending = pending_from_item(item, channel)
         if not pending:
             errors.append({'index': idx, 'msg': '数据无法解析'})
             continue

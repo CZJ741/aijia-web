@@ -15,6 +15,7 @@ class UserNameTests(unittest.TestCase):
     def setUp(self):
         self.app = Flask(__name__)
         self.app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite://'
+        self.app.config['USER_TOKEN_SECRET'] = 'test-user-token-secret'
         db.init_app(self.app)
         self.app.register_blueprint(user_bp, url_prefix='/api/user')
         self.app.register_blueprint(notice_bp, url_prefix='/api/notice')

@@ -33,7 +33,7 @@ class WishAndEducationTests(unittest.TestCase):
                 gender='女',
                 age=25,
                 education='本科',
-                income='10-20万'
+                income=15
             )
             db.session.add(self.notice)
             db.session.commit()

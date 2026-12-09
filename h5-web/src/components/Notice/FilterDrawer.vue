@@ -129,7 +129,7 @@
               :class="{ active: filters.isVerified === 'true' }"
               @click="filters.isVerified = 'true'"
             >
-              🛡️ 已实名认证
+              <van-icon name="shield-o" /> 已实名认证
             </div>
           </div>
         </div>
@@ -277,12 +277,16 @@ const handleConfirm = () => {
 }
 
 .option-item {
-  background: #f7f8fa;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  background: #f7f4f0;
   border: 1px solid transparent;
-  padding: 8px 10px;
+  padding: 9px 10px;
   border-radius: 6px;
   text-align: center;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-regular);
   cursor: pointer;
   transition: all 0.2s;

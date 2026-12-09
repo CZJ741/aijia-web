@@ -9,6 +9,15 @@ export function getNoticeList(params) {
   })
 }
 
+// 上报一次公开浏览（无需登录；同一访客短时间内重复打开只计一次）
+export function recordNoticeView(noticeId) {
+  return request({
+    url: '/notice/view',
+    method: 'post',
+    data: { noticeId }
+  })
+}
+
 // 查看联系方式（消耗配额）
 // 后端路由为 /notice/viewPhone（驼峰），请求体字段为 noticeId
 export function viewPhone(noticeId) {

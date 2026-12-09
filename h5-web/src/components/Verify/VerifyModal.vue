@@ -10,12 +10,12 @@
       <!-- 顶部标题行 -->
       <div class="modal-header">
         <span class="modal-title">实名认证</span>
-        <div class="modal-close" @click="handleClose">✕</div>
+        <div class="modal-close" @click="handleClose"><van-icon name="cross" size="18" /></div>
       </div>
 
       <!-- 未认证提示横幅 -->
       <div class="status-banner">
-        <span class="status-icon">📝</span>
+        <span class="status-icon"><van-icon name="edit" size="20" /></span>
         <div class="status-info">
           <div class="status-title">实名认证</div>
           <div class="status-desc">
@@ -192,7 +192,7 @@ const openPrivacy = () => {
 .modal-title {
   font-size: 16px;
   font-weight: 700;
-  color: #1f2937;
+  color: var(--text-main);
 }
 
 .modal-close {
@@ -216,7 +216,9 @@ const openPrivacy = () => {
 }
 
 .status-icon {
-  font-size: 24px;
+  display: flex;
+  align-items: center;
+  color: var(--primary-text);
   line-height: 1.1;
 }
 
@@ -228,13 +230,13 @@ const openPrivacy = () => {
 .status-title {
   font-size: 14px;
   font-weight: 700;
-  color: #1f2937;
+  color: var(--text-main);
   margin-bottom: 3px;
 }
 
 .status-desc {
   font-size: 12px;
-  color: #64748b;
+  color: var(--text-secondary);
   line-height: 1.5;
 }
 
@@ -242,7 +244,7 @@ const openPrivacy = () => {
 .section-title {
   font-size: 14px;
   font-weight: 700;
-  color: #1f2937;
+  color: var(--text-main);
   margin-bottom: 12px;
   padding-bottom: 8px;
   border-bottom: 1px solid #f1f5f9;
@@ -271,7 +273,7 @@ const openPrivacy = () => {
   border-radius: 8px;
   padding: 0 12px;
   font-size: 14px;
-  color: #1f2937;
+  color: var(--text-main);
   box-sizing: border-box;
   background-color: #f8fafc;
   transition: all 0.2s;
@@ -313,7 +315,7 @@ const openPrivacy = () => {
 
 .agree-text {
   font-size: 12px;
-  color: #64748b;
+  color: var(--text-secondary);
   line-height: 1.5;
 }
 
@@ -343,8 +345,8 @@ const openPrivacy = () => {
 
 .notice-tip {
   text-align: center;
-  font-size: 11px;
-  color: #94a3b8;
+  font-size: 12px;
+  color: var(--text-secondary);
   margin-top: 10px;
 }
 

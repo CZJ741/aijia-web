@@ -29,33 +29,7 @@
           </div>
         </div>
 
-        <!-- 2. 住房下拉选择 -->
-        <div class="inline-filter-col">
-          <div
-            class="dropdown-trigger"
-            :class="{ active: filters.housing !== '', open: activeDropdown === 'housing' }"
-            @click="toggleDropdown('housing')"
-          >
-            <span class="dropdown-title">{{ housingLabel }}</span>
-            <span class="dropdown-arrow" :class="{ open: activeDropdown === 'housing' }">▾</span>
-          </div>
-
-          <!-- 住房就地下拉菜单 -->
-          <div v-if="activeDropdown === 'housing'" class="inline-dropdown-menu">
-            <div
-              v-for="item in housingColumns"
-              :key="item.value"
-              class="inline-dropdown-item"
-              :class="{ selected: filters.housing === item.value }"
-              @click="selectOption('housing', item.value)"
-            >
-              <span>{{ item.text }}</span>
-              <span v-if="filters.housing === item.value" class="item-check">✓</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- 3. 年龄下拉选择 -->
+        <!-- 2. 年龄下拉选择 -->
         <div class="inline-filter-col">
           <div
             class="dropdown-trigger"
@@ -121,7 +95,7 @@
     <div v-if="expanded" class="advanced-panel">
       <div class="panel-header">
         <div class="panel-title-left">
-          <span class="vip-tag">👑 会员专享</span>
+          <span class="vip-tag"><van-icon name="gem-o" /> 会员专享</span>
         </div>
       </div>
 
@@ -233,7 +207,7 @@
             :class="{ selected: tempFilter.isVerified === 'true' }"
             @click="onSelectTemp('isVerified', 'true')"
           >
-            🛡️ 已认证
+            <van-icon name="shield-o" /> 已认证
           </div>
         </div>
       </div>
@@ -253,11 +227,10 @@ import { ref, reactive, computed } from 'vue'
 const emit = defineEmits(['filter-change'])
 
 const expanded = ref(false)
-const activeDropdown = ref(null) // 'gender' | 'housing' | 'age' | null
+const activeDropdown = ref(null) // 'gender' | 'age' | null
 
 const filters = reactive({
   gender: '',
-  housing: '',
   ageRange: '',
   height: '',
   weight: '',
@@ -280,12 +253,6 @@ const genderColumns = [
   { text: '不限', value: '' },
   { text: '男', value: '男' },
   { text: '女', value: '女' }
-]
-
-const housingColumns = [
-  { text: '不限', value: '' },
-  { text: '本地房', value: '本地' },
-  { text: '外地房', value: '外地' }
 ]
 
 const ageColumns = [
@@ -340,11 +307,6 @@ const educationOptions = [
 const genderLabel = computed(() => {
   if (filters.gender) return filters.gender
   return '性别'
-})
-
-const housingLabel = computed(() => {
-  if (filters.housing) return `${filters.housing}房`
-  return '住房'
 })
 
 const ageLabel = computed(() => {
@@ -560,7 +522,7 @@ const handleClearAdvanced = () => {
 
 .dropdown-title {
   font-size: 12px;
-  color: #475569;
+  color: var(--text-regular);
   font-weight: 500;
 }
 
@@ -570,8 +532,8 @@ const handleClearAdvanced = () => {
 }
 
 .dropdown-arrow {
-  font-size: 11px;
-  color: #94a3b8;
+  font-size: 12px;
+  color: var(--text-secondary);
   margin-left: 4px;
   transition: transform 0.2s ease, color 0.2s ease;
   display: inline-block;
@@ -629,7 +591,7 @@ const handleClearAdvanced = () => {
   justify-content: space-between;
   padding: 8px 12px;
   font-size: 12.5px;
-  color: #334155;
+  color: var(--text-regular);
   cursor: pointer;
   white-space: nowrap;
   transition: all 0.15s ease;
@@ -673,13 +635,13 @@ const handleClearAdvanced = () => {
 
 .advanced-text {
   font-size: 12px;
-  color: #64748b;
+  color: var(--text-secondary);
   font-weight: 500;
 }
 
 .advanced-arrow {
-  font-size: 11px;
-  color: #94a3b8;
+  font-size: 12px;
+  color: var(--text-secondary);
   margin-left: 4px;
   transition: transform 0.2s ease, color 0.2s ease;
   display: inline-block;
@@ -732,8 +694,8 @@ const handleClearAdvanced = () => {
 }
 
 .active-bar-label {
-  font-size: 11px;
-  color: #94a3b8;
+  font-size: 12px;
+  color: var(--text-secondary);
   font-weight: 500;
   flex-shrink: 0;
 }
@@ -746,7 +708,7 @@ const handleClearAdvanced = () => {
   border: 1px solid #ffccc7;
   padding: 2px 7px;
   border-radius: 12px;
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
   flex-shrink: 0;
   transition: all 0.2s ease;
@@ -762,13 +724,13 @@ const handleClearAdvanced = () => {
 
 .active-tag-close {
   margin-left: 4px;
-  font-size: 9px;
+  font-size: 12px;
   color: #f5222d;
   opacity: 0.8;
 }
 
 .clear-all-btn {
-  font-size: 11px;
+  font-size: 12px;
   color: #8c8c8c;
   cursor: pointer;
   flex-shrink: 0;
@@ -802,11 +764,14 @@ const handleClearAdvanced = () => {
 }
 
 .vip-tag {
-  font-size: 10px;
-  background: linear-gradient(135deg, #fff7e6, #ffe8b3);
-  color: #d48806;
-  border: 1px solid #ffd591;
-  padding: 1px 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  background: #faf0e2;
+  color: var(--warning-color);
+  border: 1px solid #f0dfc0;
+  padding: 2px 8px;
   border-radius: 6px;
   font-weight: 600;
 }
@@ -817,8 +782,8 @@ const handleClearAdvanced = () => {
 }
 
 .row-label {
-  font-size: 11.5px;
-  color: #64748b;
+  font-size: 12px;
+  color: var(--text-secondary);
   margin-bottom: 6px;
   display: block;
 }
@@ -830,12 +795,15 @@ const handleClearAdvanced = () => {
 }
 
 .opt-chip {
-  font-size: 11.5px;
-  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--text-regular);
   background: #ffffff;
-  padding: 4px 10px;
+  padding: 6px 12px;
   border-radius: 12px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-light);
   transition: all 0.15s ease;
   cursor: pointer;
 }
@@ -860,7 +828,7 @@ const handleClearAdvanced = () => {
   flex: 1;
   text-align: center;
   font-size: 13px;
-  color: #64748b;
+  color: var(--text-secondary);
   padding: 7px 0;
   background: #ffffff;
   border: 1px solid #cbd5e1;

@@ -5,34 +5,43 @@
       :border="false"
       route
       active-color="#e74c3c"
-      inactive-color="#64748b"
+      inactive-color="#6f6760"
       class="floating-tabbar"
     >
-      <van-tabbar-item to="/notice" icon="like-o">
+      <van-tabbar-item to="/notice">
         <template #icon="props">
-          <div class="tab-icon-wrap" :class="{ 'is-active': props.active }">
-            <span class="tab-icon-emoji">{{ props.active ? '❤️' : '🤍' }}</span>
-          </div>
+          <span class="tab-icon-wrap" :class="{ 'is-active': props.active }">
+            <van-icon :name="props.active ? 'star' : 'star-o'" size="20" />
+          </span>
         </template>
-        <span class="tab-text">婚恋信息</span>
+        <span class="tab-text">推荐</span>
       </van-tabbar-item>
 
-      <van-tabbar-item to="/publish" icon="records-o">
+      <van-tabbar-item to="/wish">
         <template #icon="props">
-          <div class="tab-icon-wrap" :class="{ 'is-active': props.active }">
-            <span class="tab-icon-emoji">{{ props.active ? '📝' : '📄' }}</span>
-          </div>
+          <span class="tab-icon-wrap" :class="{ 'is-active': props.active }">
+            <van-icon :name="props.active ? 'like' : 'like-o'" size="20" />
+          </span>
         </template>
-        <span class="tab-text">我的发布</span>
+        <span class="tab-text">心动</span>
       </van-tabbar-item>
 
-      <van-tabbar-item to="/my" icon="user-o">
+      <van-tabbar-item to="/publish">
         <template #icon="props">
-          <div class="tab-icon-wrap" :class="{ 'is-active': props.active }">
-            <span class="tab-icon-emoji">{{ props.active ? '👑' : '👤' }}</span>
-          </div>
+          <span class="tab-icon-wrap" :class="{ 'is-active': props.active }">
+            <van-icon :name="props.active ? 'records' : 'records-o'" size="20" />
+          </span>
         </template>
-        <span class="tab-text">会员中心</span>
+        <span class="tab-text">发布</span>
+      </van-tabbar-item>
+
+      <van-tabbar-item to="/my">
+        <template #icon="props">
+          <span class="tab-icon-wrap" :class="{ 'is-active': props.active }">
+            <van-icon :name="props.active ? 'contact' : 'contact-o'" size="20" />
+          </span>
+        </template>
+        <span class="tab-text">我的</span>
       </van-tabbar-item>
     </van-tabbar>
   </div>
@@ -64,15 +73,13 @@ const active = ref(0)
   max-width: 440px;
   height: 58px !important;
   border-radius: 29px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0.18) 100%) !important;
-  backdrop-filter: blur(34px) saturate(220%) contrast(102%) brightness(104%);
-  -webkit-backdrop-filter: blur(34px) saturate(220%) contrast(102%) brightness(104%);
+  background: rgba(255, 255, 255, 0.9) !important;
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
   box-shadow:
-    0 12px 32px -4px rgba(0, 0, 0, 0.08),
-    0 4px 12px rgba(0, 0, 0, 0.03),
-    inset 0 1px 0.5px 0 rgba(255, 255, 255, 0.72),
-    inset 0 -1px 1px 0 rgba(255, 255, 255, 0.22);
-  border: 1px solid rgba(255, 255, 255, 0.55);
+    0 8px 24px -6px rgba(90, 70, 50, 0.14),
+    0 2px 6px rgba(90, 70, 50, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.7);
   display: flex;
   align-items: center;
   justify-content: space-around;
@@ -84,22 +91,26 @@ const active = ref(0)
   position: relative !important;
 }
 
-/* 不支持毛玻璃的浏览器回落为较实的白底，避免文字与背景互相干扰 */
+/* 不支持毛玻璃的浏览器回落为实底，避免文字与背景互相干扰 */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .floating-tabbar {
-    background: linear-gradient(135deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.88) 100%) !important;
+    background: #ffffff !important;
   }
 }
 
 :deep(.van-tabbar-item) {
   background: transparent !important;
   border-radius: 20px;
-  padding: 5px 0;
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  padding: 4px 0;
+  transition: color 0.2s ease;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+}
+
+:deep(.van-tabbar-item__icon) {
+  margin-bottom: 0;
 }
 
 :deep(.van-tabbar-item--active) {
@@ -108,42 +119,27 @@ const active = ref(0)
 
 .tab-icon-wrap {
   width: 32px;
-  height: 26px;
+  height: 24px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 13px;
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  border-radius: 12px;
+  transition: background-color 0.2s ease;
 }
 
 .tab-icon-wrap.is-active {
-  background: rgba(231, 76, 60, 0.12);
-  box-shadow: inset 0 1px 2px rgba(231, 76, 60, 0.12);
-  transform: translateY(-1px);
-}
-
-.tab-icon-emoji {
-  font-size: 17px;
-  line-height: 1;
-  display: inline-block;
-  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.tab-icon-wrap.is-active .tab-icon-emoji {
-  transform: scale(1.15);
+  background: var(--primary-soft);
 }
 
 .tab-text {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.2;
   margin-top: 2px;
   letter-spacing: 0.2px;
-  /* 高透明度下压图内容的可读性兜底 */
-  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.85);
 }
 
 :deep(.van-tabbar-item--active .tab-text) {
-  color: #e74c3c;
+  color: var(--primary-color);
   font-weight: 600;
 }
 </style>

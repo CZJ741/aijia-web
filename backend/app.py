@@ -16,7 +16,7 @@ def create_app():
         r"/*": {
             "origins": "*",
             "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH", "HEAD"],
-            "allow_headers": ["Content-Type", "X-User-Id", "Authorization", "X-Requested-With", "Accept"],
+            "allow_headers": ["Content-Type", "X-User-Id", "X-Client", "Authorization", "X-Requested-With", "Accept"],
             "expose_headers": ["Content-Type", "X-User-Id"],
             "supports_credentials": False,
             "max_age": 86400
@@ -30,7 +30,7 @@ def create_app():
         if 'Access-Control-Allow-Origin' not in resp.headers:
             resp.headers['Access-Control-Allow-Origin'] = '*'
         if 'Access-Control-Allow-Headers' not in resp.headers:
-            resp.headers['Access-Control-Allow-Headers'] = 'Content-Type, X-User-Id, Authorization, X-Requested-With, Accept'
+            resp.headers['Access-Control-Allow-Headers'] = 'Content-Type, X-User-Id, X-Client, Authorization, X-Requested-With, Accept'
         if 'Access-Control-Allow-Methods' not in resp.headers:
             resp.headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, DELETE, OPTIONS, PATCH, HEAD'
         return resp
@@ -125,12 +125,18 @@ def create_app():
                  "ALTER TABLE notices ADD COLUMN age INT DEFAULT 0 COMMENT '年龄' AFTER gender"),
                 ('notices', 'housing_location',
                  "ALTER TABLE notices ADD COLUMN housing_location VARCHAR(20) DEFAULT '本地' COMMENT '住房位置' AFTER age"),
+                ('notices', 'work_city',
+                 "ALTER TABLE notices ADD COLUMN work_city VARCHAR(50) DEFAULT '' COMMENT '工作城市' AFTER housing_location"),
+                ('notices', 'view_count',
+                 "ALTER TABLE notices ADD COLUMN view_count INT DEFAULT 0 COMMENT '公开浏览量' AFTER source"),
                 ('notices', 'social_account',
                  "ALTER TABLE notices ADD COLUMN social_account VARCHAR(100) DEFAULT '' COMMENT '社交账号' AFTER age"),
                 ('notices', 'education',
                  "ALTER TABLE notices ADD COLUMN education VARCHAR(20) DEFAULT '' COMMENT '学历' AFTER income"),
                 ('pending_notices', 'education',
                  "ALTER TABLE pending_notices ADD COLUMN education VARCHAR(20) DEFAULT '' COMMENT '学历' AFTER income"),
+                ('pending_notices', 'work_city',
+                 "ALTER TABLE pending_notices ADD COLUMN work_city VARCHAR(50) DEFAULT '' COMMENT '工作城市' AFTER housing_location"),
                 # 以下为会员订单表历史缺失字段（2026-09-15 补充）
                 ('membership_orders', 'order_no',
                  "ALTER TABLE membership_orders ADD COLUMN order_no VARCHAR(32) NULL COMMENT '商户订单号' AFTER id"),
@@ -147,6 +153,15 @@ def create_app():
                  "ALTER TABLE users ADD COLUMN id_card_no_hash VARCHAR(64) DEFAULT '' COMMENT '身份证SHA256防重'"),
                 ('users', 'verified_at',
                  "ALTER TABLE users ADD COLUMN verified_at DATETIME NULL COMMENT '认证时间'"),
+                # 用户端登录 Token 版本号（退出登录/强制下线时自增）
+                ('users', 'token_version',
+                 "ALTER TABLE users ADD COLUMN token_version INT NOT NULL DEFAULT 1 COMMENT '登录令牌版本号'"),
+                # 登录密码哈希（H5 手机号 + 密码登录）
+                ('users', 'password_hash',
+                 "ALTER TABLE users ADD COLUMN password_hash VARCHAR(255) NOT NULL DEFAULT '' COMMENT '登录密码哈希'"),
+                # 卡片展示样式（2026-12-03 新增：letter 信笺 / ticket 票券，默认 ticket）
+                ('notices', 'card_style',
+                 "ALTER TABLE notices ADD COLUMN card_style VARCHAR(20) DEFAULT 'ticket' COMMENT '卡片样式(letter/ticket)' AFTER remark"),
             ]
 
 
@@ -161,6 +176,20 @@ def create_app():
                     if not exists:
                         conn.execute(text(ddl))
                         app.logger.info(f"自动迁移: {table}.{column} 已补齐")
+
+                # 房产城市改为自由文本：放宽列宽并更新注释（幂等）
+                for table in ('notices', 'pending_notices'):
+                    if not conn.execute(text("SHOW TABLES LIKE :t"), {'t': table}).fetchone():
+                        continue
+                    col = conn.execute(
+                        text("SHOW COLUMNS FROM `%s` LIKE 'housing_location'" % table)
+                    ).fetchone()
+                    if col and 'varchar(50)' not in str(col[1]).lower():
+                        conn.execute(text(
+                            "ALTER TABLE `%s` MODIFY COLUMN housing_location "
+                            "VARCHAR(50) DEFAULT '' COMMENT '房产城市(自由文本)'" % table
+                        ))
+                        app.logger.info(f"自动迁移: {table}.housing_location 已放宽为自由文本")
 
                 # order_no 的唯一索引单独补齐（ADD COLUMN 时不带 UNIQUE，便于老数据为空值）
                 if conn.execute(text("SHOW TABLES LIKE 'membership_orders'")).fetchone():

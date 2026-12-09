@@ -1,0 +1,153 @@
+/* ==========================================================================
+   Design Tokens — 单一事实来源
+   所有颜色以 RGB 通道输出，供 Tailwind 的 <alpha-value> 与 CSS 透明度共用。
+   浅色/深色只覆盖语义变量，品牌色阶保持稳定，实现一键换肤。
+   ========================================================================== */
+
+:root {
+  /* ---- 绯红 · 9 级色阶（呼应品牌 Logo 的亮红与深酒红，降饱和保持克制） ---- */
+  --rouge-50: 254 243 244;
+  --rouge-100: 252 227 230;
+  --rouge-200: 248 199 206;
+  --rouge-300: 242 160 172;
+  --rouge-400: 232 110 128;
+  --rouge-500: 217 38 61;
+  --rouge-600: 184 30 51;
+  --rouge-700: 142 27 46;
+  --rouge-800: 106 21 36;
+  --rouge-900: 69 14 24;
+
+  /* ---- 暖砂金 · 9 级色阶（稀缺与珍贵） ---- */
+  --gold-50: 253 249 240;
+  --gold-100: 250 240 217;
+  --gold-200: 244 225 180;
+  --gold-300: 235 204 137;
+  --gold-400: 224 180 92;
+  --gold-500: 209 156 62;
+  --gold-600: 180 128 45;
+  --gold-700: 143 99 39;
+  --gold-800: 108 75 33;
+  --gold-900: 71 50 23;
+
+  /* ---- 中性暖灰 · 9 级色阶 ---- */
+  --neutral-50: 251 250 248;
+  --neutral-100: 245 243 240;
+  --neutral-200: 234 230 224;
+  --neutral-300: 214 208 199;
+  --neutral-400: 177 169 157;
+  --neutral-500: 135 127 115;
+  --neutral-600: 101 95 86;
+  --neutral-700: 75 70 64;
+  --neutral-800: 50 47 44;
+  --neutral-900: 31 29 27;
+
+  /* ---- 字体 ---- */
+  --font-sans: 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    'Noto Sans SC', system-ui, -apple-system, sans-serif;
+  --font-serif: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', Georgia, serif;
+
+  /* ---- 字号阶梯（1.25 倍） ---- */
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.8125rem;
+  --fs-base: 1rem;
+  --fs-md: 1.125rem;
+  --fs-lg: 1.25rem;
+  --fs-xl: 1.5rem;
+  --fs-2xl: 1.875rem;
+  --fs-3xl: 2.375rem;
+  --fs-4xl: clamp(2.5rem, 5.2vw, 4.25rem);
+
+  /* ---- 4px 基准间距标尺 ---- */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+  --sp-12: 48px;
+  --sp-16: 64px;
+  --sp-20: 80px;
+
+  /* ---- 圆角 ---- */
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-xl: 28px;
+  --r-full: 999px;
+
+  /* ---- 多层柔和阴影（近距 + 远距扩散） ---- */
+  --shadow-near: 0 1px 2px rgb(var(--neutral-900) / 0.04),
+    0 4px 12px rgb(var(--rouge-900) / 0.05);
+  --shadow-far: 0 12px 32px rgb(var(--rouge-900) / 0.08),
+    0 32px 64px rgb(var(--rouge-900) / 0.05);
+  --shadow-lift: 0 2px 4px rgb(var(--rouge-900) / 0.04),
+    0 8px 20px rgb(var(--rouge-900) / 0.07),
+    0 24px 48px rgb(var(--rouge-900) / 0.05);
+  --shadow-glow: 0 0 0 1px rgb(var(--accent) / 0.4),
+    0 8px 30px rgb(var(--accent) / 0.18);
+
+  /* ---- 动效时长与缓动 ---- */
+  --ease-silk: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-soft: cubic-bezier(0.4, 0, 0.2, 1);
+  --dur-micro: 180ms;
+  --dur-base: 300ms;
+  --dur-page: 450ms;
+
+  /* ---- 语义色：浅色主题 ---- */
+  --bg: 247 245 241;
+  --surface: 255 255 255;
+  --surface-2: 251 250 248;
+  --surface-3: 245 243 240;
+  --surface-sunken: 241 238 233;
+  --text: 31 29 27;
+  --text-2: 101 95 86;
+  --text-3: 150 143 132;
+  --text-inverse: 255 255 255;
+  --border: 234 230 224;
+  --border-strong: 214 208 199;
+  --brand: 142 27 46;
+  --accent: 209 156 62;
+  --success: 46 125 100;
+  --warning: 180 128 45;
+  --danger: 176 66 66;
+
+  color-scheme: light;
+}
+
+/* ---- 语义色：深色主题（共享同一套 token） ---- */
+[data-theme='dark'] {
+  --bg: 18 21 31;
+  --surface: 30 34 48;
+  --surface-2: 24 28 40;
+  --surface-3: 40 45 61;
+  --surface-sunken: 15 18 27;
+  --text: 235 236 243;
+  --text-2: 170 176 192;
+  --text-3: 122 130 148;
+  --text-inverse: 18 21 31;
+  --border: 55 62 82;
+  --border-strong: 75 84 108;
+  --brand: 242 160 172;
+  --accent: 224 180 92;
+  --success: 86 186 150;
+  --warning: 224 180 92;
+  --danger: 224 118 118;
+
+  --shadow-near: 0 1px 2px rgb(0 0 0 / 0.2), 0 4px 12px rgb(0 0 0 / 0.24);
+  --shadow-far: 0 12px 32px rgb(0 0 0 / 0.34), 0 32px 64px rgb(0 0 0 / 0.26);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.2), 0 8px 20px rgb(0 0 0 / 0.3),
+    0 24px 48px rgb(0 0 0 / 0.24);
+
+  color-scheme: dark;
+}
+
+/* ---- 换肤过渡：只作用于颜色相关属性，避免布局抖动 ---- */
+:root,
+[data-theme='dark'] {
+  transition: background-color var(--dur-base) var(--ease-soft),
+    color var(--dur-base) var(--ease-soft),
+    border-color var(--dur-base) var(--ease-soft);
+}

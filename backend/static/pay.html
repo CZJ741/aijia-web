@@ -380,6 +380,7 @@
     let currentPlan = 'member';
     let currentPrices = { member: 0.01, vip: 0.02 };
     let currentUser = null;
+    let authToken = '';
     let countdown = 0;
     let smsTimer = null;
     let pollTimer = null;
@@ -448,7 +449,7 @@
         const res = await fetch('/api/auth/send-sms', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ phone })
+          body: JSON.stringify({ phone, type: 'login' })
         });
         const data = await res.json();
         if (data.code === 0) {
@@ -496,7 +497,7 @@
       btn.disabled = true;
 
       try {
-        const res = await fetch('/api/auth/verify-register', {
+        const res = await fetch('/api/auth/sms-login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ phone, code })
@@ -507,6 +508,7 @@
 
         if (data.code === 0 && data.data && data.data.user) {
           currentUser = data.data.user;
+          authToken = data.data.token || '';
           renderUserInfo(currentUser);
         } else {
           alert(data.msg || '验证失败');
@@ -557,7 +559,7 @@
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'X-User-Id': currentUser ? String(currentUser.id) : ''
+            'Authorization': authToken ? `Bearer ${authToken}` : ''
           },
           body: JSON.stringify({
             phone,

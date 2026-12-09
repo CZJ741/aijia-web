@@ -23,7 +23,7 @@
 
       <!-- 未登录空状态 -->
       <div v-else-if="!userStore.isLoggedIn" class="empty-card">
-        <div class="empty-art">🔒</div>
+        <van-icon class="empty-art" name="lock" size="44" />
         <span class="empty-title">登录后管理您的启事</span>
         <span class="empty-desc">发布与管理您或家人的相亲启事</span>
         <button class="btn-empty-action" @click="userStore.openAuthModal">立即登录</button>
@@ -31,10 +31,10 @@
 
       <!-- 空状态 -->
       <div v-else-if="myNotices.length === 0" class="empty-card">
-        <div class="empty-art">📝</div>
+        <van-icon class="empty-art" name="edit" size="44" />
         <span class="empty-title">您还没有发布过相亲启事</span>
-        <span class="empty-desc"></span>
-        <button class="btn-empty-action" @click="onNewNotice">+ 立即发布</button>
+        <span class="empty-desc">填写基本资料即可发布，随时可以修改</span>
+        <button class="btn-empty-action" @click="onNewNotice">立即发布</button>
       </div>
 
       <!-- 启事列表：单列布局，与首页 NoticeCard 保持一致 -->
@@ -54,12 +54,12 @@
             <!-- 卡片专属管理操作：与「更多信息」同一行 -->
             <template #footer-left>
               <button class="btn-manage btn-edit" @click.stop="onEditNotice(item)">
-                <span class="manage-icon">✏️</span>
+                <van-icon class="manage-icon" name="edit" />
                 <span>编辑</span>
               </button>
               <div class="manage-divider"></div>
               <button class="btn-manage btn-del" @click.stop="onDeleteNotice(item)">
-                <span class="manage-icon">🗑️</span>
+                <van-icon class="manage-icon" name="delete-o" />
                 <span>删除</span>
               </button>
             </template>
@@ -165,14 +165,15 @@ onMounted(() => {
 
 <style scoped>
 .publish-page {
-  padding-bottom: 80px;
+  padding-bottom: 16px;
   background-color: var(--bg-color);
   min-height: 100vh;
 }
 
+/* 页面标题栏：吸在全局品牌栏下方 */
 .page-header {
   position: sticky;
-  top: 0;
+  top: var(--brand-bar-height);
   z-index: 20;
   background: #ffffff;
   padding: 12px 16px;
@@ -193,26 +194,26 @@ onMounted(() => {
 
 .page-title {
   font-size: 19px;
-  font-weight: bold;
-  color: #1e293b;
+  font-weight: 700;
+  color: var(--text-main);
 }
 
 .page-count {
   font-size: 13px;
-  color: #94a3b8;
+  color: var(--text-secondary);
 }
 
 .btn-create {
   display: flex;
   align-items: center;
   gap: 4px;
-  background: linear-gradient(135deg, #ff5e62 0%, #ff9966 100%);
+  background: var(--primary-gradient);
   color: #ffffff;
-  padding: 6px 14px;
+  height: 34px;
+  padding: 0 14px;
   border-radius: 999px;
   font-size: 13px;
-  font-weight: 500;
-  box-shadow: 0 2px 8px rgba(255, 94, 98, 0.35);
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -241,31 +242,32 @@ onMounted(() => {
 }
 
 .empty-art {
-  font-size: 48px;
-  margin-bottom: 12px;
+  color: var(--text-light);
+  margin-bottom: 14px;
 }
 
 .empty-title {
   font-size: 16px;
   font-weight: 600;
-  color: #334155;
+  color: var(--text-main);
   margin-bottom: 6px;
 }
 
 .empty-desc {
   font-size: 13px;
-  color: #94a3b8;
+  color: var(--text-secondary);
   margin-bottom: 20px;
 }
 
 .btn-empty-action {
-  background: #ff5e62;
+  background: var(--primary-gradient);
   color: #ffffff;
   border: none;
-  padding: 8px 24px;
+  height: 42px;
+  padding: 0 26px;
   border-radius: 999px;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 /* 单列列表 */
@@ -274,22 +276,15 @@ onMounted(() => {
   flex-direction: column;
 }
 
-/* 卡片容器：NoticeCard 组件无缝嵌入，并在卡片下方贴合轻量管理栏 */
+/* 卡片容器：仅控制外边距，卡片形状/底纹/阴影交由 NoticeCard 依 variant 自行呈现，
+   避免 wrapper 的白底与 overflow 裁掉票券缺口 */
 .publish-card-wrapper {
   margin-bottom: 12px;
-  background: #ffffff;
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
-  border: 1px solid rgba(0, 0, 0, 0.04);
 }
 
-/* 覆盖 NoticeCard 默认外层 margin-bottom 与投影，交由父容器统一承托 */
+/* 仅去掉重复的外边距，保留卡片自身形状与阴影 */
 .publish-card-wrapper :deep(.notice-card) {
   margin-bottom: 0;
-  box-shadow: none;
-  border: none;
-  border-radius: 0;
 }
 
 /* 卡片专属管理操作按钮（嵌入 NoticeCard 底部插槽） */
@@ -297,12 +292,13 @@ onMounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 3px;
   border: none;
   background: transparent;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
-  padding: 3px 4px;
+  min-height: 40px;
+  padding: 0 4px;
   cursor: pointer;
   border-radius: 4px;
   transition: all 0.15s ease;
@@ -315,20 +311,20 @@ onMounted(() => {
 }
 
 .btn-edit {
-  color: #2563eb;
+  color: var(--male-color);
 }
 
 .btn-del {
-  color: #ef4444;
+  color: var(--primary-text);
 }
 
 .manage-icon {
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .manage-divider {
   width: 1px;
   height: 11px;
-  background: #e2e8f0;
+  background: var(--border-light);
 }
 </style>

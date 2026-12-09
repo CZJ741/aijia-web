@@ -3,8 +3,8 @@
     <div class="login-card">
       <div class="login-header">
         <span class="heart-icon">❤️</span>
-        <h2>爱在黄冈</h2>
-        <p class="subtitle">管理平台</p>
+        <h2>aijia.love</h2>
+        <p class="subtitle">管理员后台</p>
       </div>
 
       <el-form :model="form" :rules="rules" ref="formRef" class="login-form" @keyup.enter="handleLogin">

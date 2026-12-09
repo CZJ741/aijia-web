@@ -1,22 +1,33 @@
 :root {
+  /* 品牌色：全局唯一主色，文字场景用 --primary-text 保证对比度 */
   --primary-color: #e74c3c;
+  --primary-text: #b93a2b;      /* 主色文字（米底 4.95:1 / 白底 5.67:1） */
+  --primary-soft: #fdf1ef;      /* 主色浅底 */
   --primary-gradient: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
-  --highlight-gradient: linear-gradient(135deg, #ff5e62 0%, #ff9966 100%);
-  /* 页面底色：暖砂米灰，与纯白卡片形成清晰层次 */
-  --bg-color: #f3efe9;
+  --highlight-gradient: linear-gradient(135deg, #e74c3c 0%, #d65a4a 100%);
+  /* 页面底色：暖砂米灰（较深一档，与纯白卡片拉开清晰层次） */
+  --bg-color: #e9e0d2;
   /* 桌面端外框底色：比页面底色更深一档，强化容器边界 */
-  --bg-color-outer: #eae4db;
+  --bg-color-outer: #dbcfbe;
   --card-bg: #ffffff;
   --card-border: rgba(120, 90, 60, 0.08);
   --card-shadow: 0 4px 16px rgba(120, 90, 60, 0.08);
   --card-shadow-hover: 0 6px 20px rgba(120, 90, 60, 0.14);
-  --text-main: #333333;
-  --text-regular: #666666;
-  --text-secondary: #999999;
-  --text-light: #cccccc;
-  --border-color: #eeeeee;
-  --border-light: #e2e8f0;
+  /* 文字层级：暖中性灰，与米底同族；均满足 12px 以上正文的对比度要求 */
+  --text-main: #2f2b27;         /* 12.3:1 */
+  --text-regular: #5f5952;      /* 6.0:1 */
+  --text-secondary: #6f6760;    /* 4.8:1，最小可用辅助文字 */
+  --text-light: #c9c2b9;        /* 仅用于装饰性线条/禁用态 */
+  --border-color: #ece6df;
+  --border-light: #e7e0d8;
+  /* 语义色（降饱和一档，与暖底协调） */
+  --male-color: #2e6a8c;
+  --female-color: #a34a34;
+  --warning-color: #a86a12;
+  --success-color: #3f7d5c;
   --van-primary-color: #e74c3c;
+  /* 全局品牌栏高度，供各页面吸顶元素计算偏移 */
+  --brand-bar-height: 48px;
 }
 
 * {
@@ -111,22 +122,22 @@ body {
 
 .app-tag-pink {
   background-color: #fce4ec;
-  color: #e74c3c;
+  color: var(--primary-text);
 }
 
 .app-tag-blue {
-  background-color: #e3f2fd;
-  color: #2196f3;
+  background-color: #e6f0f6;
+  color: var(--male-color);
 }
 
 .app-tag-green {
-  background-color: #e8f5e9;
-  color: #4caf50;
+  background-color: #e8f3ec;
+  color: var(--success-color);
 }
 
 .app-tag-orange {
-  background-color: #fff3e0;
-  color: #ff9800;
+  background-color: #faf0e2;
+  color: var(--warning-color);
 }
 
 /* 小程序 commit fca41a9 优化的 Radio 单选项卡片规范 */
@@ -194,24 +205,25 @@ body {
   align-items: center;
   justify-content: center;
   padding: 60px 20px;
-  color: #999;
+  color: var(--text-secondary);
   text-align: center;
 }
 
 .empty-state-box .icon {
   font-size: 40px;
   margin-bottom: 12px;
+  color: var(--text-light);
 }
 
 .empty-state-box .main-text {
   font-size: 15px;
-  color: #666;
-  margin-bottom: 4px;
+  color: var(--text-regular);
+  margin-bottom: 6px;
 }
 
 .empty-state-box .sub-tip {
-  font-size: 12px;
-  color: #999;
+  font-size: 13px;
+  color: var(--text-secondary);
 }
 
 /* 限制所有底部滑出弹窗在电脑端/宽屏下的最大宽度，对齐 H5 主屏容器 */

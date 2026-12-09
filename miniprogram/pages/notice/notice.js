@@ -5,6 +5,8 @@ Page({
   data: {
     isLoggedIn: false,
     loginPhone: '',
+    loginCode: '',
+    loginCountdown: 0,
     loggingIn: false,
     authMode: 'login', // 'login' (老用户登录) | 'register' (新用户验证)
 
@@ -215,6 +217,48 @@ Page({
     this.setData({ loginPhone: e.detail.value });
   },
 
+  onLoginCodeInput(e) {
+    this.setData({ loginCode: e.detail.value });
+  },
+
+  // 登录场景发送短信验证码
+  async onSendLoginSmsCode() {
+    if (this.data.loginCountdown > 0) return;
+
+    const phone = (this.data.loginPhone || '').trim();
+    if (!/^1[3-9]\d{9}$/.test(phone)) {
+      wx.showToast({ title: '请输入正确的手机号', icon: 'none' });
+      return;
+    }
+
+    wx.showLoading({ title: '发送中...', mask: true });
+    try {
+      const res = await api.sendSms(phone, 'login');
+      wx.hideLoading();
+      if (res.code === 0) {
+        wx.showToast({ title: '验证码已发送', icon: 'success' });
+        this.setData({ loginCountdown: 60 });
+        if (this.loginSmsTimer) clearInterval(this.loginSmsTimer);
+        this.loginSmsTimer = setInterval(() => {
+          if (this.data.loginCountdown <= 1) {
+            clearInterval(this.loginSmsTimer);
+            this.setData({ loginCountdown: 0 });
+          } else {
+            this.setData({ loginCountdown: this.data.loginCountdown - 1 });
+          }
+        }, 1000);
+      } else {
+        if (res.code === 404) {
+          this.setData({ authMode: 'register', regPhone: phone });
+        }
+        wx.showToast({ title: res.msg || '发送失败', icon: 'none' });
+      }
+    } catch (err) {
+      wx.hideLoading();
+      wx.showToast({ title: '网络异常，发送失败', icon: 'none' });
+    }
+  },
+
   onRegPhoneInput(e) {
     this.setData({ regPhone: e.detail.value });
   },
@@ -288,6 +332,7 @@ Page({
         const u = res.data.user;
         wx.setStorageSync('userInfo', u);
         wx.setStorageSync('userId', String(u.id));
+        wx.setStorageSync('token', res.data.token || '');
         this.setData({
           isLoggedIn: true,
           showLoginModal: false,
@@ -315,8 +360,13 @@ Page({
 
   async onLogin() {
     const phone = this.data.loginPhone.trim();
+    const code = (this.data.loginCode || '').trim();
     if (!/^1[3-9]\d{9}$/.test(phone)) {
       wx.showToast({ title: '请输入正确的手机号', icon: 'none' });
+      return;
+    }
+    if (!code) {
+      wx.showToast({ title: '请输入短信验证码', icon: 'none' });
       return;
     }
 
@@ -330,30 +380,25 @@ Page({
         wxCode = loginRes.code || '';
       } catch (e) {}
 
-      const res = await api.login(phone, wxCode);
+      const res = await api.smsLogin(phone, code, wxCode);
       wx.hideLoading();
-      if (res.code === 0) {
-        if (res.data.isNewUser) {
-          // 未预留手机号
-          wx.showModal({
-            title: '提示',
-            content: '该手机号未预留档案，请点击“注册”进行手机验证注册',
-            showCancel: false
-          });
-        } else {
-          // 登录成功
-          const u = res.data.user;
-          wx.setStorageSync('userInfo', u);
-          wx.setStorageSync('userId', String(u.id));
-          this.setData({
-            isLoggedIn: true,
-            showLoginModal: false
-          });
-          this.initData();
-          wx.showToast({ title: '登录成功', icon: 'success' });
-        }
+      if (res.code === 0 && res.data && res.data.user) {
+        const u = res.data.user;
+        wx.setStorageSync('userInfo', u);
+        wx.setStorageSync('userId', String(u.id));
+        wx.setStorageSync('token', res.data.token || '');
+        this.setData({
+          isLoggedIn: true,
+          showLoginModal: false,
+          loginCode: ''
+        });
+        this.initData();
+        wx.showToast({ title: '登录成功', icon: 'success' });
       } else {
-        wx.showToast({ title: res.msg, icon: 'none' });
+        if (res.code === 404) {
+          this.setData({ authMode: 'register', regPhone: phone });
+        }
+        wx.showToast({ title: res.msg || '登录失败', icon: 'none' });
       }
     } catch (err) {
       wx.hideLoading();

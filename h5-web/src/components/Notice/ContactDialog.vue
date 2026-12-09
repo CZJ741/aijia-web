@@ -221,7 +221,7 @@ const handleCopy = (text) => {
 }
 
 .tip-text {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-secondary);
   line-height: 1.4;
   margin-top: 4px;

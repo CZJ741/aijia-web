@@ -7,6 +7,8 @@
 import re
 import datetime
 
+from .income_service import coerce_income
+
 # 字段名映射：文本中的标准冒号字段名 -> 数据库字段名
 FIELD_MAP = {
     '手机号码': 'phone', '手机号': 'phone', '电话': 'phone', '联系方式': 'phone', '电联': 'phone', '联系电话': 'phone',
@@ -22,7 +24,9 @@ FIELD_MAP = {
     '身高': 'height', '净身高': 'height',
     '体重': 'weight', '净体重': 'weight',
     '发布人身份': 'publisherRole', '身份': 'publisherRole', '关系': 'publisherRole',
-    '住房位置': 'housingLocation', '住房': 'housingLocation', '房产': 'housingLocation', '房子': 'housingLocation', '房车': 'housingLocation',
+    '工作城市': 'workCity', '工作地点': 'workCity', '工作地': 'workCity', '上班城市': 'workCity',
+    '住房位置': 'housingLocation', '房产城市': 'housingLocation', '房产所在地': 'housingLocation',
+    '住房': 'housingLocation', '房产': 'housingLocation', '房子': 'housingLocation', '房车': 'housingLocation',
     '备注': 'remark', '简介': 'remark', '择偶要求': 'remark', '个人简介': 'remark', '要求': 'remark', '择偶标准': 'remark', '基本情况': 'remark',
 }
 
@@ -216,7 +220,14 @@ def _apply_heuristics(text, current):
     # 11. 收入提取
     # 避免误抓类似 "92-96年" 的出生年范围
     if not current.get('income') or re.match(r'^[7-9]\d-[7-9]\d$', str(current.get('income', ''))):
-        m_inc = re.search(r'((?:年到手|年薪|年入|年收入|月薪|月入|月到手|月收入)\s*[:：]?\s*(?:\d+[-~到至]\d+万?|\d+[kKwW]|七八千|\d+千|\d+万|\d+\+?))', text)
+        # 金额：支持小数、区间与 万/w/k/千/元/块 单位，避免把 1.2万 截成 1
+        _amount = r'\d+(?:\.\d+)?(?:[-~到至]\d+(?:\.\d+)?)?\s*[万wWkK千元块]?'
+        m_inc = re.search(
+            r'((?:年到手|年薪|年入|年收入|月薪|月入|月到手|月收入|待遇)'
+            r'\s*[:：]?\s*'
+            r'(?:' + _amount + r'|[三四五六七八九]+千|\d+(?:\.\d+)?\+?))',
+            text
+        )
         if m_inc:
             current['income'] = m_inc.group(1).strip()
         else:
@@ -232,7 +243,7 @@ def _apply_heuristics(text, current):
         if m_house:
             current['housingLocation'] = m_house.group(1).strip()
         else:
-            current['housingLocation'] = '本地'
+            current['housingLocation'] = ''
 
     # 13. 社交账号/微信号识别
     if not current.get('socialAccount'):
@@ -262,7 +273,7 @@ def _apply_heuristics(text, current):
 def _enrich_defaults(result, raw_text):
     """默认值填充与合理性校验"""
     if 'housingLocation' not in result or not result['housingLocation']:
-        result['housingLocation'] = '本地'
+        result['housingLocation'] = ''
     if 'publisherRole' not in result or not result['publisherRole']:
         result['publisherRole'] = '本人'
     if 'gender' not in result or not result['gender']:
@@ -277,9 +288,14 @@ def _enrich_defaults(result, raw_text):
             result['name'] = m.group(0)
 
     # 清理各文本字段的换行和多余符号
-    for k in ('name', 'nickname', 'occupation', 'income', 'housingLocation', 'socialAccount'):
+    for k in ('name', 'nickname', 'occupation', 'income', 'workCity', 'housingLocation', 'socialAccount'):
         if k in result and isinstance(result[k], str):
             result[k] = result[k].strip().rstrip('，,;；。')
+
+    # 年收入统一折算为「万元/年」数值（无法识别则留空）
+    if result.get('income') is not None and str(result.get('income')).strip() != '':
+        income_value = coerce_income(result['income'])
+        result['income'] = float(income_value) if income_value is not None else ''
 
     return result
 
@@ -297,7 +313,7 @@ def try_parse_json(text):
                 if cn in record:
                     result[en] = record[cn]
             for k, v in record.items():
-                if k in ('name', 'gender', 'age', 'phone', 'height', 'weight', 'occupation', 'income', 'remark', 'socialAccount', 'isPublicSector', 'housingLocation', 'publisherRole'):
+                if k in ('name', 'gender', 'age', 'phone', 'height', 'weight', 'occupation', 'income', 'remark', 'socialAccount', 'isPublicSector', 'workCity', 'housingLocation', 'publisherRole'):
                     result[k] = v
             return result if (result.get('phone') or result.get('name') or len(result) >= 2) else None
     except (json.JSONDecodeError, KeyError):

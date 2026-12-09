@@ -13,10 +13,16 @@ class User(db.Model):
     gender = db.Column(db.String(2), default='')
     birthday = db.Column(db.String(10), default='')
     occupation = db.Column(db.String(50), default='')
-    income = db.Column(db.String(20), default='')
+    income = db.Column(db.Numeric(6, 1), nullable=True)  # 年收入（万元/年）
     is_public_sector = db.Column(db.Boolean, default=False)
     height = db.Column(db.Integer, default=0)
     weight = db.Column(db.Integer, default=0)
+
+    # 登录令牌版本号：退出登录 / 强制下线时自增，令已签发的旧 Token 立即失效
+    token_version = db.Column(db.Integer, nullable=False, default=1)
+
+    # 登录密码（仅存哈希；注册后自动生成默认密码）
+    password_hash = db.Column(db.String(255), nullable=False, default='')
 
     # 会员
     membership_type = db.Column(db.String(10), default='free')  # free / member / vip
@@ -58,7 +64,7 @@ class User(db.Model):
             'gender': self.gender,
             'birthday': self.birthday,
             'occupation': self.occupation,
-            'income': self.income,
+            'income': float(self.income) if self.income is not None else None,
             'isPublicSector': self.is_public_sector,
             'height': self.height,
             'weight': self.weight,

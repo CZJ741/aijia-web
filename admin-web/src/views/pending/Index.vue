@@ -124,14 +124,15 @@
             <div>{{ row.occupation || '职业未填' }}</div>
             <div style="font-size: 12px; color: #909399; margin-top: 2px;">
               <span v-if="row.isPublicSector" style="color: #E6A23C; font-weight: bold;">[体制内] </span>
-              <span>{{ row.income || '收入保密' }}</span>
+              <span>{{ row.income != null ? `${row.income}万` : '收入保密' }}</span>
             </div>
           </template>
         </el-table-column>
 
-        <el-table-column label="位置/身份" width="120" align="center">
+        <el-table-column label="城市/身份" width="140" align="center">
           <template #default="{ row }">
-            <div>{{ row.housingLocation || '本地' }}</div>
+            <div>工作: {{ row.workCity || '-' }}</div>
+            <div style="font-size: 12px; color: #909399;">房产: {{ row.housingLocation || '-' }}</div>
             <div style="font-size: 12px; color: #909399;">身份: {{ row.publisherRole || '本人' }}</div>
           </template>
         </el-table-column>
@@ -234,8 +235,8 @@
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="年收入">
-              <el-input v-model="editForm.income" placeholder="例如 10-15万" />
+            <el-form-item label="年收入(万元)">
+              <el-input-number v-model="editForm.income" :min="0" :max="100000" :step="0.1" :precision="1" style="width: 100%" />
             </el-form-item>
           </el-col>
         </el-row>
@@ -254,15 +255,17 @@
         </el-row>
 
         <el-row :gutter="16">
-          <el-col :span="12">
-            <el-form-item label="住房位置">
-              <el-select v-model="editForm.housingLocation" style="width: 100%">
-                <el-option label="本地" value="本地" />
-                <el-option label="外地" value="外地" />
-              </el-select>
+          <el-col :span="8">
+            <el-form-item label="工作城市">
+              <el-input v-model="editForm.workCity" placeholder="如 武汉" />
             </el-form-item>
           </el-col>
-          <el-col :span="12">
+          <el-col :span="8">
+            <el-form-item label="房产城市">
+              <el-input v-model="editForm.housingLocation" placeholder="如 黄冈" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="8">
             <el-form-item label="发布身份">
               <el-select v-model="editForm.publisherRole" style="width: 100%">
                 <el-option label="本人" value="本人" />
@@ -338,10 +341,11 @@ const editForm = reactive({
   phone: '',
   age: 26,
   occupation: '',
-  income: '',
+  income: null,
   height: 170,
   isPublicSector: false,
-  housingLocation: '本地',
+  workCity: '',
+  housingLocation: '',
   publisherRole: '本人',
   socialAccount: '',
   remark: ''
@@ -438,10 +442,11 @@ const openEditDialog = (row) => {
   editForm.phone = row.phone || ''
   editForm.age = row.age || 26
   editForm.occupation = row.occupation || ''
-  editForm.income = row.income || ''
+  editForm.income = row.income ?? null
   editForm.height = row.height || 170
   editForm.isPublicSector = !!row.isPublicSector
-  editForm.housingLocation = row.housingLocation || '本地'
+  editForm.workCity = row.workCity || ''
+  editForm.housingLocation = row.housingLocation || ''
   editForm.publisherRole = row.publisherRole || '本人'
   editForm.socialAccount = row.socialAccount || ''
   editForm.remark = row.remark || ''
